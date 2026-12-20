@@ -89,6 +89,7 @@ final class Agenda {
 
         // Twilio llama aquí con la tecla que marcó la persona (sin sesión: se valida la firma)
         app.post("/api/twilio/voz", this::respuestaTwilio);
+        app.post("/api/twilio/estado", this::estadoTwilio);
 
         app.get("/api/notificaciones", ctx -> {
             Usuario u = usuario(ctx);
@@ -98,7 +99,7 @@ final class Agenda {
                         + " n.cobro_id, n.creada_en, us.nombre as usuario from notificaciones n left join usuarios us on us.id = n.usuario_id"
                         + " order by n.creada_en desc limit ?", limite));
             } else {
-                ctx.json(db.lista("select id, canal, destino, asunto, mensaje, estado, visita_id, cobro_id, creada_en from notificaciones"
+                ctx.json(db.lista("select id, canal, destino, asunto, mensaje, estado, proveedor, detalle, visita_id, cobro_id, creada_en from notificaciones"
                         + " where usuario_id = ? order by creada_en desc limit ?", u.id(), limite));
             }
         });
@@ -495,8 +496,19 @@ final class Agenda {
     private void llamar(Context ctx) {
         Map<String, Object> v = visitaVisible(ctx, ctx.pathParam("id"));
         if (!"agendada".equals(v.get("estado"))) throw new Falla(409, "Solo se confirman visitas agendadas");
+        if (!LocalDateTime.parse(v.get("fecha") + "T" + v.get("hora")).isAfter(Calendario.ahora())) {
+            throw new Falla(409, "La hora de esta visita ya pasó; agenda una nueva antes de llamar");
+        }
+        if (db.uno("select id from notificaciones where visita_id = ? and canal = 'llamada'"
+                + " and creada_en > now() - interval '1 minute' limit 1", v.get("id")) != null) {
+            throw new Falla(429, "Espera un minuto antes de solicitar otra llamada");
+        }
         String id = llamarCliente(v);
-        ctx.json(Map.of("notificacionId", id, "modo", avisos.estado().get("llamada")));
+        Map<String, Object> n = db.uno("select id, estado, detalle from notificaciones where id = ?", id);
+        Map<String, Object> resultado = new LinkedHashMap<>(n);
+        resultado.put("notificacionId", id);
+        resultado.put("modo", avisos.estado().get("llamada"));
+        ctx.json(resultado);
     }
 
     private String llamarCliente(Map<String, Object> v) {
@@ -505,11 +517,15 @@ final class Agenda {
             Map<String, Object> c = db.uno("select telefono from usuarios where id = ?", v.get("clienteId"));
             telefono = c == null ? null : (String) c.get("telefono");
         }
-        String texto = "Hola, le llamamos de PostLlave. Tiene una visita del maestro " + v.get("maestro") + " el " + cuando(v) + ".";
+        String dia = LocalDate.parse((String) v.get("fecha")).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy", java.util.Locale.forLanguageTag("es-CL")));
+        String texto = "Hola, soy Llavi de PostLlave. " + (v.get("maestro") == null ? "Un maestro" : v.get("maestro"))
+                + " irá a su casa el " + dia + " a las " + v.get("hora") + ". Motivo: "
+                + (v.get("descripcion") == null ? "revisar el problema que reportó" : v.get("descripcion")) + ".";
         return avisos.llamarConfirmacion(v, telefono, texto);
     }
 
     Map<String, Object> registrarRespuesta(String visitaId, String digito, String via) {
+        if (!List.of("1", "2").contains(digito)) throw new Falla(400, "Marca 1 para confirmar o 2 para pedir otra hora");
         Map<String, Object> v = visita(visitaId);
         String nuevo = "1".equals(digito) ? "confirmada" : "rechazada";
         if ("1".equals(digito) && "propuesta".equals(v.get("estado"))) {
@@ -545,9 +561,26 @@ final class Agenda {
             voz = "1".equals(digito) ? "Gracias. Su visita quedó confirmada. Hasta pronto."
                     : "Entendido. Postventa le contactará para cambiar la hora. Hasta pronto.";
         } catch (Falla f) {
-            voz = "No encontramos la visita. Hasta pronto.";
+            voz = "No pudimos registrar esa respuesta. Confirme desde Mis visitas en PostLlave o pida ayuda al equipo. Hasta pronto.";
         }
         ctx.contentType("text/xml").result("<Response><Say language=\"es-MX\">" + voz + "</Say></Response>");
+    }
+
+    private void estadoTwilio(Context ctx) {
+        Map<String, String> params = new LinkedHashMap<>();
+        ctx.formParamMap().forEach((k, vs) -> params.put(k, vs.isEmpty() ? "" : vs.getFirst()));
+        if (!avisos.firmaTwilioValida(avisos.urlPublica() + "/api/twilio/estado", params, ctx.header("X-Twilio-Signature"))) {
+            ctx.status(403).result("Firma inválida");
+            return;
+        }
+        String estado = params.getOrDefault("CallStatus", "");
+        if (List.of("completed", "busy", "no-answer", "failed", "canceled").contains(estado)) {
+            boolean completada = "completed".equals(estado);
+            db.ejecutar("update notificaciones set estado = ?, detalle = ? where ref_externa = ? and canal = 'llamada' and proveedor = 'twilio'",
+                    completada ? "enviada" : "fallida", completada ? "La llamada terminó. La visita solo se confirma al marcar 1."
+                            : "La llamada no se completó (" + estado + "). Revisa el teléfono, permisos de Twilio para Chile o inténtalo nuevamente.", params.get("CallSid"));
+        }
+        ctx.status(204);
     }
 
     // ------------------------------------------------------- cierre automático

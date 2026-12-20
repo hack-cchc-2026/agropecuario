@@ -161,10 +161,11 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
       return guardarVisita(v);
     }
     case 'llamar':
-      requierePostventa();
+      if (!postventa && u?.rol !== 'admin' && !clienteVisita(v)) fallo(403, 'No puedes llamar para confirmar esta visita.');
       if (v.estado !== 'agendada') fallo(409, 'Solo se confirma por llamada una visita agendada.');
+      if (new Date(`${v.fecha}T${v.hora}`) <= new Date()) fallo(409, 'La hora de esta visita ya pasó.');
       const n = registrarLlamada(v, 'simulada', 'Confirmación de visita', `Visita de ${v.maestro} el ${v.fecha} a las ${v.hora}. Marca 1 para confirmar o 2 para pedir otra hora. No se llamó a un teléfono.`);
-      return { modo: 'simulado', notificacionId: n.id };
+      return { modo: 'simulado', estado: 'simulada', notificacionId: n.id };
     default:
       return undefined;
   }

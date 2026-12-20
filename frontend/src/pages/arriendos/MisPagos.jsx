@@ -43,37 +43,31 @@ export default function MisPagos() {
         {fallo && <p className="error">{fallo}</p>}
         <Tarjeta titulo="Pendientes">
           {porPagar.length === 0 ? <p className="ok-texto">Estás al día.</p> : (
-            <table className="tabla">
-              <thead><tr><th>Concepto</th><th>Monto</th><th /></tr></thead>
-              <tbody>
+            <ul className="cobros-residente" role="list" aria-label="Cargos pendientes">
                 {porPagar.map((c) => (
-                  <tr key={c.id}>
-                    <td>
+                  <li className="cobro-residente" key={c.id}>
+                    <div className="cobro-concepto">
                       <strong>{TIPO_COBRO[c.tipo]}</strong> <span className="sutil">· {periodo(c.periodo)}</span>
                       <div className="sutil">vence {c.vence} · {c.viviendaCodigo}</div>
-                    </td>
-                    <td><strong>{pesos(c.monto)}</strong><div><Etiqueta tono={TONO_COBRO[c.estado]}>{TEXTO_COBRO[c.estado]}</Etiqueta></div></td>
-                    <td><button className="boton chico" disabled={pagando === c.id} onClick={() => pagar(c)}>{pagando === c.id ? 'Abriendo…' : 'Pagar'}</button></td>
-                  </tr>
+                    </div>
+                    <div className="cobro-importe"><span className="sutil">Por pagar</span><strong>{pesos(c.monto)}</strong><Etiqueta tono={TONO_COBRO[c.estado]}>{TEXTO_COBRO[c.estado]}</Etiqueta></div>
+                    <button className="boton chico" disabled={pagando === c.id} onClick={() => pagar(c)}>{pagando === c.id ? 'Abriendo…' : 'Pagar'}</button>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+            </ul>
           )}
         </Tarjeta>
         {pagados.length > 0 && (
           <Tarjeta titulo="Pagados">
-            <table className="tabla">
-              <thead><tr><th>Concepto</th><th>Monto</th><th>Pagado</th></tr></thead>
-              <tbody>
+            <ul className="cobros-residente" role="list" aria-label="Cargos pagados">
                 {pagados.slice(0, 20).map((c) => (
-                  <tr key={c.id}>
-                    <td>{TIPO_COBRO[c.tipo]} <span className="sutil">· {periodo(c.periodo)}</span></td>
-                    <td>{pesos(c.monto)}</td>
-                    <td>{c.pagadoEn?.slice(0, 10)} <span className="sutil">· {c.medioPago || '—'}</span></td>
-                  </tr>
+                  <li className="cobro-residente" key={c.id}>
+                    <div className="cobro-concepto">{TIPO_COBRO[c.tipo]} <span className="sutil">· {periodo(c.periodo)}</span></div>
+                    <div className="cobro-importe"><span className="sutil">Pagado</span><strong>{pesos(c.monto)}</strong></div>
+                    <div>{c.pagadoEn?.slice(0, 10)} <span className="sutil">· {c.medioPago || '—'}</span></div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+            </ul>
           </Tarjeta>
         )}
         <button className="enlace" onClick={recargar}>Actualizar</button>

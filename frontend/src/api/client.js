@@ -111,6 +111,7 @@ export const api = {
   responderVisita: (id, digito) => request('POST', `/visitas/${id}/respuesta`, { digito }),
   notificaciones: () => request('GET', '/notificaciones'),
   estadoAvisos: () => request('GET', '/avisos/estado'),
+  fechasVivienda: (id, datos) => request('PATCH', `/viviendas/${id}/fechas`, datos),
   kpis: () => request('GET', '/kpis'),
   // Propiedades, arrendatarios y cobros
   propiedades: () => request('GET', '/propiedades'),

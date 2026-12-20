@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import TamanoTexto from '../components/TamanoTexto.jsx';
 import Icono from '../components/Icono.jsx';
 import './portada.css';
 
@@ -85,7 +86,7 @@ export default function Portada() {
       <header className="pl-barra">
         <Link className="pl-marca" to="/" aria-label="PostLlave, inicio"><img src="/logo-libre.png" alt="PostLlave" width="576" height="223" /></Link>
         <nav className="pl-nav" aria-label="Navegación principal"><a href="#conoce-a-llavi">Conoce a Llavi</a><a href="#como-funciona">Cómo funciona</a><a href="#para-tu-equipo">Para tu equipo</a></nav>
-        <Link className="pl-boton pl-entrada" to="/entrar">Entrar <Flecha /></Link>
+        <div className="pl-cuenta"><TamanoTexto /><Link className="pl-boton pl-entrada" to="/entrar">Entrar <Flecha /></Link></div>
       </header>
       <main id="contenido">
         <section className="pl-heroe" aria-labelledby="pl-titulo">

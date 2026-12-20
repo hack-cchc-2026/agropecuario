@@ -1,17 +1,17 @@
 import { Fragment } from 'react';
+import GarantiasCirculares from '../../components/GarantiasCirculares.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCarga } from '../../lib/useCarga.js';
-import { ETIQUETA_CATEGORIA } from '../../lib/garantia.js';
 import { Estado, Insignia, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
 
 export default function MiVivienda() {
   const { usuario } = useAuth();
   const id = usuario.viviendaId;
   const { datos, error, cargando } = useCarga(async () => {
-    const [vivienda, garantias, alertas] = await Promise.all([api.vivienda(id), api.garantias(id), api.alertas({ viviendaId: id })]);
-    return { vivienda, garantias, alertas };
+    const [vivienda, alertas] = await Promise.all([api.vivienda(id), api.alertas({ viviendaId: id })]);
+    return { vivienda, alertas };
   }, [id]);
 
   return (
@@ -26,14 +26,7 @@ export default function MiVivienda() {
               <p>{datos.vivienda.direccion}</p>
               <p className="sutil">Recepción definitiva: {fechaCorta(datos.vivienda.fechaRecepcion)}</p>
             </Tarjeta>
-            <div className="rejilla-3">
-              {datos.garantias.map((g) => (
-                <Tarjeta key={g.tipo} titulo={`Garantía de ${ETIQUETA_CATEGORIA[g.tipo].toLowerCase()}`} className={g.vigente ? '' : 'apagada'}>
-                  <p className="kpi-valor">{g.vigente ? `${g.diasRestantes} días` : 'Vencida'}</p>
-                  <p className="sutil">Vence el {fechaCorta(g.vence)}</p>
-                </Tarjeta>
-              ))}
-            </div>
+            <GarantiasCirculares vivienda={datos.vivienda} />
             {datos.alertas.length > 0 && (
               <Tarjeta titulo="Avisos para ti">
                 <ul className="lista">

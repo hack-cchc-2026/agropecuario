@@ -1,5 +1,10 @@
 /* Estilos aislados de la portada: las pantallas por rol conservan su diseño. */
 .portada { --pl-fondo:#161025; --pl-panel:#211831; --pl-tinta:#f6f3ff; --pl-tenue:#b8aecb; --pl-lila:#c5b0ff; --pl-lima:#dcf99a; --pl-linea:#ffffff1f; background:var(--pl-fondo); color:var(--pl-tinta); overflow-x:clip; }
+:root[data-tema="claro"] .portada { --pl-fondo:#faf7ff; --pl-panel:#f0e8fa; --pl-tinta:#251837; --pl-tenue:#62526f; --pl-lila:#773891; --pl-lima:#d5f49c; --pl-linea:#47205c26; }
+:root[data-tema="claro"] .pl-nav, :root[data-tema="claro"] .pl-heroe .pl-ceja, :root[data-tema="claro"] .pl-heroe-texto>p, :root[data-tema="claro"] .pl-franja>span { color:var(--pl-tinta); }
+.pl-cuenta .preferencias-panel { color:var(--texto); }
+.pl-cuenta .preferencias-panel button { color:var(--texto); }
+.pl-cuenta .preferencias-panel p { color:var(--fuerte); }
 .portada h1,.portada h2,.portada h3,.portada p { margin:0; }
 .portada h1,.portada h2,.portada h3 { color:inherit; }
 .portada a { color:inherit; text-decoration:none; }
@@ -9,7 +14,7 @@
 .portada section[id],#contenido { scroll-margin-top:30px; }
 .pl-saltar { position:fixed; top:-100px; left:20px; padding:12px 20px; background:var(--pl-lima); color:var(--pl-fondo)!important; z-index:80; border-radius:6px; }
 .pl-saltar:focus { top:15px; }
-.pl-barra { height:94px; max-width:1440px; margin:auto; padding:0 6%; display:flex; justify-content:space-between; align-items:center; gap:28px; position:relative; z-index:10; border-bottom:1px solid var(--pl-linea); }
+.pl-barra { min-height:94px; max-width:1440px; margin:auto; padding:16px 6%; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:20px; position:relative; z-index:10; border-bottom:1px solid var(--pl-linea); }
 .pl-marca { display:inline-flex; flex-shrink:0; }
 .pl-marca img { width:153px; height:auto; display:block; }
 .pl-nav { display:flex; align-items:center; gap:clamp(20px,3vw,42px); font-size:0.86667rem; color:#d1c7df; }
@@ -142,6 +147,15 @@
 .pl-pie p { color:#b5a5c7; font-size:0.73333rem; margin-top:8px; }
 .pl-pie-enlaces { display:flex; gap:28px; align-items:center; font-size:0.73333rem; color:#cdc0dc; }
 .pl-pie-base { grid-column:1/-1; border-top:1px solid var(--pl-linea); padding-top:20px; display:flex; justify-content:space-between; gap:14px; color:#aa98be; font-size:0.6rem; }
+.pl-video-presentacion { --pl-lila:#d5b8ff; --pl-tenue:#c5b7d4; --pl-linea:#ffffff1f; }
+:root[data-tema="claro"] .pl-transparencia, :root[data-tema="claro"] .pl-cierre { background:var(--pl-panel); }
+:root[data-tema="claro"] .pl-transparencia summary { color:var(--pl-tinta); }
+:root[data-tema="claro"] .pl-roles a { color:var(--pl-lila); }
+:root[data-tema="claro"] .pl-pie p, :root[data-tema="claro"] .pl-pie-enlaces, :root[data-tema="claro"] .pl-pie-base, :root[data-tema="claro"] .pl-cierre-nota, :root[data-tema="claro"] .pl-equipo .pl-ceja, :root[data-tema="claro"] .pl-transparencia>.pl-ceja, :root[data-tema="claro"] .pl-cierre .pl-ceja { color:var(--pl-tenue); }
+:root[data-tema="oscuro"] .pl-llavi, :root[data-tema="oscuro"] .pl-proceso { background:var(--pl-fondo); color:var(--pl-tinta); }
+:root[data-tema="oscuro"] .pl-demo, :root[data-tema="oscuro"] .pl-opciones button { background:var(--pl-panel); color:var(--pl-tinta); border-color:var(--pl-linea); }
+:root[data-tema="oscuro"] .pl-resultado, :root[data-tema="oscuro"] .pl-limite, :root[data-tema="oscuro"] .pl-mensaje-persona { background:#382647; color:var(--pl-tinta); }
+:root[data-tema="oscuro"] .pl-llavi p, :root[data-tema="oscuro"] .pl-resultado li, :root[data-tema="oscuro"] .pl-proceso p, :root[data-tema="oscuro"] .pl-limite strong { color:var(--pl-tenue); }
 @media(min-width:1450px) { .pl-heroe { min-height:790px; } }
 @media(max-width:1100px) {
   .pl-barra { padding-inline:5%; }.pl-nav { gap:20px; font-size:0.73333rem; }.pl-heroe { padding-inline:5%; }.pl-heroe h1 { font-size:5.06667rem; }.pl-heroe .pl-ceja { font-size:0.53333rem; }
@@ -149,7 +163,7 @@
   .pl-seccion { padding:76px 5%; }.pl-conversacion { padding:23px; }.pl-resultado { padding:28px; }.pl-opciones button { font-size:0.73333rem; padding-inline:8px; }.pl-pasos { gap:22px; }
 }
 @media(max-width:800px) {
-  .pl-barra { height:80px; }.pl-marca img { width:140px; }.pl-nav { display:none; }.pl-heroe { min-height:640px; padding:48px 5% 90px; }.pl-heroe h1 { font-size:4.4rem; }
+  .pl-barra { height:auto; min-height:80px; }.pl-marca img { width:140px; }.pl-nav { display:none; }.pl-heroe { min-height:640px; padding:48px 5% 90px; }.pl-heroe h1 { font-size:4.4rem; }
   .pl-heroe-texto>p { font-size:1.13333rem; }.pl-heroe-texto>.pl-descripcion { font-size:0.8rem; }.pl-heroe .pl-ceja { max-width:270px; font-size:0.46667rem; }.pl-respaldo { max-width:250px; font-size:0.6rem; }
   .pl-video-presentacion { width:min(100%,240px); }.pl-video-controles button { font-size:0.66667rem; padding:5px; }.pl-universo-pie { font-size:0.46667rem; }
   .pl-acciones { gap:12px; }.pl-lima { padding:14px 17px; gap:20px; font-size:0.8rem; }.pl-enlace { font-size:0.73333rem; }.pl-franja { gap:28px; padding:23px 5%; }.pl-franja>span { font-size:0.66667rem; gap:7px; }
@@ -157,7 +171,7 @@
   .pl-pasos { grid-template-columns:1fr 1fr; gap:30px; }.pl-paso-arriba { margin-bottom:24px; }.pl-roles { gap:24px; }.pl-roles h3 { font-size:1.53333rem; }.pl-cierre-estrella { left:10%; font-size:2rem; }.pl-pie-enlaces { gap:18px; }
 }
 @media(max-width:580px) {
-  .pl-barra { height:76px; padding-inline:6%; }.pl-marca img { width:130px; }.pl-entrada { font-size:0.8rem; min-height:44px; padding:8px 13px; gap:18px; }
+  .pl-barra { height:auto; min-height:76px; padding-inline:6%; }.pl-marca img { width:130px; }.pl-entrada { font-size:0.8rem; min-height:44px; padding:8px 13px; gap:18px; }
   .pl-heroe { display:flex; flex-direction:column; align-items:stretch; padding:28px 6% 70px; gap:0; }.pl-heroe-texto { display:contents; }.pl-heroe h1 { order:1; font-size:clamp(3.33333rem,14vw,4.13333rem); margin:18px 0 24px; }.pl-heroe .pl-ceja { order:0; font-size:0.46667rem; max-width:none; letter-spacing:.1em; }
   .pl-heroe-texto>p { order:4; font-size:1.2rem; }.pl-salto { display:none; }.pl-heroe-texto>.pl-descripcion { font-size:0.86667rem; max-width:340px; }.pl-acciones { order:2; gap:16px; margin:0 0 14px; }.pl-lima { font-size:0.86667rem; padding:14px 16px; gap:14px; }.pl-enlace { font-size:0.73333rem; }.pl-respaldo { order:5; font-size:0.6rem; max-width:none; margin-top:18px; }
   .pl-universo { order:3; align-self:center; max-width:365px; margin:4px 0 26px; gap:14px; }.pl-video-presentacion { width:min(100%,240px); }.pl-universo-pie { font-size:0.46667rem; }

@@ -25,7 +25,7 @@ class ProcesadorTest < Minitest::Test
 
   def test_modelo_no_puede_saltarse_la_garantia_vencida
     api = ApiFalsa.new
-    api.vivienda_actual = api.vivienda_actual.merge('fechaRecepcion' => '2022-08-20')
+    api.vivienda_actual = api.vivienda_actual.merge('fechaRecepcion' => '2022-08-20', 'fechaInscripcion' => '2022-09-01')
     d = Agro::Procesador.new(api: api, clasificador: ClasificadorFijo.new(propuesta(categoria: 'terminacion', confianza: 0.99)), hoy: HOY)
                         .procesar('solicitudId' => 'sol-1')
 
@@ -60,6 +60,7 @@ class RevisionDiariaTest < Minitest::Test
     api = ApiFalsa.new
     api.vivienda_actual = api.vivienda_actual.merge(
       'fechaRecepcion' => '2024-01-15',
+      'fechaInscripcion' => '2024-01-15',
       'equipos' => [{ 'tipo' => 'calefont', 'marca' => 'Splendid', 'instaladoEn' => '2024-01-05', 'mantencionCadaMeses' => 12 }]
     )
     def api.lecturas_fuera_de_rango

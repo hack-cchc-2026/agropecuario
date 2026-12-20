@@ -24,8 +24,10 @@ import java.util.TreeMap;
  * igual y se ve en la bitácora de notificaciones. Con credenciales sale de verdad.
  */
 final class Avisos {
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-    private final Db db;
+    @FunctionalInterface
+    interface Registro { Map<String, Object> uno(String sql, Object... parametros); }
+    private final HttpClient http;
+    private final Registro db;
     private final ObjectMapper json;
     private final String twilioSid;
     private final String twilioToken;
@@ -36,11 +38,16 @@ final class Avisos {
     private final String urlPublica;
 
     Avisos(Db db, ObjectMapper json, Map<String, String> env) {
+        this(db::uno, json, env, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+    }
+
+    Avisos(Registro db, ObjectMapper json, Map<String, String> env, HttpClient http) {
         this.db = db;
+        this.http = http;
         this.json = json;
         this.twilioSid = env.get("TWILIO_ACCOUNT_SID");
         this.twilioToken = env.get("TWILIO_AUTH_TOKEN");
-        this.twilioDesde = env.get("TWILIO_FROM_NUMBER");
+        this.twilioDesde = lleno(env.get("TWILIO_FROM_NUMBER")) ? e164(env.get("TWILIO_FROM_NUMBER")) : null;
         this.twilioWhatsapp = env.getOrDefault("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886");
         this.resendKey = env.get("RESEND_API_KEY");
         this.correoDesde = env.getOrDefault("CORREO_DESDE", "PostLlave <onboarding@resend.dev>");
@@ -61,6 +68,9 @@ final class Avisos {
         r.put("sms", twilioListo() && lleno(twilioDesde) ? "twilio" : "simulado");
         r.put("llamada", twilioListo() && lleno(twilioDesde) ? "twilio" : "simulado");
         r.put("email", correoListo() ? "resend" : "simulado");
+        r.put("emailDetalle", !correoListo() ? "Falta configurar RESEND_API_KEY en el servicio API"
+                : correoDesde.contains("@resend.dev") ? "Remitente de prueba: Resend solo permite enviar al correo del titular de la cuenta. Configura CORREO_DESDE con un dominio verificado."
+                : "Remitente configurado; la entrega se comprueba en Mensajes enviados");
         return r;
     }
 
@@ -101,6 +111,9 @@ final class Avisos {
                 proveedor = "resend";
                 ref = correo(destino, asunto == null ? "PostLlave" : asunto, mensaje, null, null);
                 estado = "enviada";
+            } else {
+                detalle = "email".equals(canal) ? "Falta RESEND_API_KEY en el servicio API: no se envió correo"
+                        : "Falta configurar el proveedor de avisos: no hubo envío real";
             }
         } catch (Exception e) {
             estado = "fallida";
@@ -152,20 +165,26 @@ final class Avisos {
         if (telefono == null || telefono.isBlank() || !twilioListo() || !lleno(twilioDesde)) {
             return enviar("llamada", telefono, usuarioId, "Confirmación de visita", texto + " (llamada simulada)", visitaId, null);
         }
+        String estado = "enviada";
+        String ref = null;
+        String detalle = null;
         String accion = urlPublica + "/api/twilio/voz?visita=" + visitaId;
         String twiml = "<Response><Gather numDigits=\"1\" timeout=\"8\" action=\"" + xml(accion) + "\" method=\"POST\">"
                 + "<Say language=\"es-MX\">" + xml(texto) + " Presione 1 para confirmar. Presione 2 si necesita cambiar la hora.</Say>"
                 + "</Gather><Say language=\"es-MX\">No recibimos respuesta. Le enviaremos un mensaje. Adiós.</Say></Response>";
         try {
-            Map<?, ?> r = twilio("Calls.json", Map.of("To", e164(telefono), "From", twilioDesde, "Twiml", twiml));
-            Map<String, Object> n = db.uno("insert into notificaciones (canal, destino, usuario_id, asunto, mensaje, estado, proveedor,"
-                    + " ref_externa, visita_id) values ('llamada', ?, ?, 'Confirmación de visita', ?, 'enviada', 'twilio', ?, ?) returning id",
-                    enmascarar(telefono), usuarioId, texto, String.valueOf(r.get("sid")), visitaId);
-            return (String) n.get("id");
+            Map<?, ?> r = twilio("Calls.json", Map.of("To", e164(telefono), "From", twilioDesde, "Twiml", twiml,
+                    "Timeout", "25", "StatusCallback", urlPublica + "/api/twilio/estado",
+                    "StatusCallbackMethod", "POST", "StatusCallbackEvent", "completed"));
+            ref = String.valueOf(r.get("sid"));
         } catch (Exception e) {
-            return enviar("llamada", null, usuarioId, "Confirmación de visita", texto + " (falló la llamada: " + e.getMessage() + ")",
-                    visitaId, null);
+            estado = "fallida";
+            detalle = e.getMessage();
         }
+        Map<String, Object> n = db.uno("insert into notificaciones (canal, destino, usuario_id, asunto, mensaje, estado, proveedor,"
+                + " ref_externa, detalle, visita_id) values ('llamada', ?, ?, 'Confirmación de visita', ?, ?, 'twilio', ?, ?, ?) returning id",
+                enmascarar(telefono), usuarioId, texto, estado, ref, detalle, visitaId);
+        return (String) n.get("id");
     }
 
     private Map<?, ?> twilio(String recurso, Map<String, String> campos) throws Exception {
@@ -189,7 +208,7 @@ final class Avisos {
     }
 
     /** Invitación de la inmobiliaria: la persona elige su contraseña con el enlace (vence en 3 días). */
-    void invitacion(String usuarioId, String email, String nombre, String token) {
+    Map<String, Object> invitacion(String usuarioId, String email, String nombre, String token) {
         String enlace = urlPublica + "/restablecer?token=" + token + "&bienvenida=1";
         String texto = "Hola " + nombre + ". Tu inmobiliaria te dio acceso a PostLlave, el asistente que atiende tu vivienda:"
                 + " reclamos, garantías, visitas del maestro y avisos antes de que algo falle.\n\n"
@@ -211,9 +230,11 @@ final class Avisos {
             estado = "fallida";
             detalle = e.getMessage();
         }
+        if (detalle == null && "simulada".equals(estado)) detalle = "Falta RESEND_API_KEY en el servicio API: no se envió correo";
         db.uno("insert into notificaciones (canal, destino, usuario_id, asunto, mensaje, estado, proveedor, ref_externa, detalle)"
                 + " values ('email', ?, ?, 'Bienvenida a PostLlave', 'Invitación para crear su contraseña (enlace oculto)', ?, ?, ?, ?) returning id",
                 enmascarar(email), usuarioId, estado, proveedor, ref, detalle);
+        return Map.of("estado", estado, "detalle", detalle == null ? "Resend aceptó el correo; revisa también spam" : detalle);
     }
 
     private static String esc(String s) {
@@ -257,7 +278,12 @@ final class Avisos {
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(cuerpo)))
                 .build();
         HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-        if (res.statusCode() / 100 != 2) throw new IllegalStateException("Resend " + res.statusCode());
+        if (res.statusCode() / 100 != 2) {
+            String ayuda = correoDesde.contains("@resend.dev")
+                    ? "El remitente de prueba solo envía al titular de Resend. Usa CORREO_DESDE con un dominio verificado."
+                    : "Revisa que CORREO_DESDE use un dominio verificado y que RESEND_API_KEY permita enviar desde él.";
+            throw new IllegalStateException("Resend " + res.statusCode() + ": " + ayuda);
+        }
         return String.valueOf(json.readValue(res.body(), Map.class).get("id"));
     }
 

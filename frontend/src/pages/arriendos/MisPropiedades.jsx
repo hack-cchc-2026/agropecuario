@@ -104,6 +104,8 @@ function FormArrendatario({ id, onListo }) {
   const [form, setForm] = useState({ nombre: '', email: '', telefono: '', clave: '', montoUf: '12', diaPago: '5' });
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const [mensaje, setMensaje] = useState('');
   const campo = (k) => ({ name: k, value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
 
   const enviar = async (e) => {
@@ -111,9 +113,15 @@ function FormArrendatario({ id, onListo }) {
     setEnviando(true);
     setError(null);
     try {
-      await api.agregarArrendatario(id, {
+      const resultado = await api.agregarArrendatario(id, {
         ...form, montoUf: Number(form.montoUf), diaPago: Number(form.diaPago), clave: form.clave || undefined, telefono: form.telefono || undefined,
       });
+      setGuardado(true);
+      setMensaje('Arrendatario guardado. Cierra este formulario para continuar.');
+      if (resultado.avisoInvitacion?.estado === 'fallida') {
+        setError(`Arrendatario guardado, pero el correo de acceso falló: ${resultado.avisoInvitacion.detalle}`);
+      }
+      if (resultado.avisoInvitacion?.estado === 'simulada') setMensaje(`Arrendatario guardado; no hubo correo real. ${resultado.avisoInvitacion.detalle}`);
       onListo();
     } catch (err) {
       setError(err.message);
@@ -125,14 +133,15 @@ function FormArrendatario({ id, onListo }) {
     <form noValidate className="formulario" onSubmit={enviar}>
       <label>Nombre<input required {...campo('nombre')} /></label>
       <label>Correo (con él entra a pagar)<input type="email" required {...campo('email')} /></label>
-      <label>Teléfono (recordatorios por WhatsApp)<input type="tel" placeholder="+56 9 ..." {...campo('telefono')} /></label>
-      <label>Contraseña inicial (mínimo 8, opcional si ya tiene cuenta)<input type="password" minLength={8} autoComplete="new-password" {...campo('clave')} /></label>
+      <label>Teléfono para WhatsApp<input type="tel" autoComplete="tel" inputMode="tel" placeholder="+56 9 1234 5678" {...campo('telefono')} /></label>
+      <label>Contraseña inicial<small className="sutil">{config.apiMode === 'mock' ? 'Demo local: usa la clave pública postllave. No enviamos correos ni guardamos contraseñas.' : 'Opcional, mínimo 8 caracteres. Sin contraseña intentamos enviar un correo para crearla.'}</small><input type="password" minLength={8} autoComplete="new-password" {...campo('clave')} /></label>
       <div className="fila-campos">
         <label>Arriendo (UF)<input type="number" step="0.1" min="1" max="500" required {...campo('montoUf')} /></label>
         <label>Día de pago<input type="number" min="1" max="28" required {...campo('diaPago')} /></label>
       </div>
       {error && <p className="error">{error}</p>}
-      <button className="boton" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar arrendatario'}</button>
+      {mensaje && <p role="status">{mensaje}</p>}
+      <button className="boton" disabled={enviando || guardado}>{guardado ? 'Arrendatario guardado' : enviando ? 'Guardando…' : 'Guardar arrendatario'}</button>
     </form>
   );
 }

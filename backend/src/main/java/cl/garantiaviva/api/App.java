@@ -187,7 +187,19 @@ public final class App {
         app.get("/api/viviendas/{id}", ctx -> ctx.json(vivienda(ctx, ctx.pathParam("id"))));
         app.get("/api/viviendas/{id}/garantias", ctx -> {
             Map<String, Object> v = vivienda(ctx, ctx.pathParam("id"));
-            ctx.json(garantias((String) v.get("fechaRecepcion"), plazos()));
+            ctx.json(garantias((String) v.get("fechaRecepcion"), (String) v.get("fechaInscripcion"), plazos()));
+        });
+        app.patch("/api/viviendas/{id}/fechas", ctx -> {
+            rol(ctx, "admin", "inmobiliaria");
+            Map<String, Object> v = vivienda(ctx, ctx.pathParam("id"));
+            String fecha = texto(cuerpo(ctx), "fechaInscripcion", true);
+            try {
+                if (LocalDate.parse(fecha).isAfter(LocalDate.now(Calendario.CHILE))) throw new IllegalArgumentException();
+            } catch (RuntimeException e) {
+                throw new Falla(400, "Ingresa la fecha de inscripción del CBR, no una fecha futura", List.of("fechaInscripcion"));
+            }
+            db.ejecutar("update viviendas set ficha = jsonb_set(coalesce(ficha, '{}'::jsonb), '{fechaInscripcion}', to_jsonb(?::text)) where id = ?", fecha, v.get("id"));
+            ctx.json(vivienda(ctx, (String) v.get("id")));
         });
         app.get("/api/viviendas/{id}/mantenciones", ctx -> {
             vivienda(ctx, ctx.pathParam("id"));
@@ -391,7 +403,7 @@ public final class App {
     // ------------------------------------------------------------- viviendas
 
     private static final String SQL_VIVIENDA = "select id, proyecto_id, proyecto_nombre, codigo, direccion, fecha_recepcion,"
-            + " propietario, arrendatario, equipos, propietario_id, comuna, region, rol_sii, m2, fuente, ficha from viviendas";
+            + " propietario, arrendatario, equipos, propietario_id, comuna, region, rol_sii, m2, fuente, ficha, ficha->>'fechaInscripcion' as fecha_inscripcion from viviendas";
 
     private void viviendas(Context ctx) {
         Usuario u = usuario(ctx);
@@ -411,17 +423,29 @@ public final class App {
         return v;
     }
 
-    static List<Map<String, Object>> garantias(String fechaRecepcion, Map<String, Object> plazos) {
-        LocalDate recepcion = LocalDate.parse(fechaRecepcion);
-        LocalDate hoy = LocalDate.now();
+    static List<Map<String, Object>> garantias(String fechaRecepcion, String fechaInscripcion, Map<String, Object> plazos) {
+        LocalDate hoy = LocalDate.now(Calendario.CHILE);
         List<Map<String, Object>> r = new ArrayList<>();
         var orden = new ArrayList<>(plazos.entrySet());
         orden.sort((a, b) -> Double.compare(((Number) a.getValue()).doubleValue(), ((Number) b.getValue()).doubleValue()));
         for (var e : orden) {
-            LocalDate vence = recepcion.plusYears(((Number) e.getValue()).longValue());
-            long dias = ChronoUnit.DAYS.between(hoy, vence);
             Map<String, Object> g = new LinkedHashMap<>();
             g.put("tipo", e.getKey());
+            g.put("anios", e.getValue());
+            String inicio = "terminacion".equals(e.getKey()) ? fechaInscripcion : fechaRecepcion;
+            LocalDate desde = null;
+            try { if (inicio != null) desde = LocalDate.parse(inicio); } catch (RuntimeException ignorada) { /* No inventar fechas. */ }
+            g.put("conocida", desde != null);
+            if (desde == null) {
+                g.put("vigente", null);
+                g.put("vence", null);
+                g.put("diasRestantes", null);
+                r.add(g);
+                continue;
+            }
+            LocalDate vence = desde.plusYears(((Number) e.getValue()).longValue());
+            long dias = ChronoUnit.DAYS.between(hoy, vence);
+            g.put("inicio", desde.toString());
             g.put("vence", vence.toString());
             g.put("vigente", dias >= 0);
             g.put("diasRestantes", dias);
@@ -666,11 +690,18 @@ public final class App {
         String id = ctx.pathParam("id");
         db.tx(() -> {
             Map<String, Object> d = pendiente(id);
+            validarFechaDecision(d);
             db.ejecutar("update decisiones set estado = 'aprobada' where id = ?", id);
             cerrarDecision(d);
             return null;
         });
         ctx.json(decision(id));
+    }
+
+    static void validarFechaDecision(Map<String, Object> d) {
+        if (Set.of("terminacion", "instalacion", "estructura").contains(d.get("categoria")) && d.get("venceGarantia") == null) {
+            throw new Falla(409, "Esta propuesta no pudo calcular la garantía. Completa la fecha y corrige la cobertura de la propuesta antes de aprobarla.");
+        }
     }
 
     private void corregir(Context ctx) {

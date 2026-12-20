@@ -4,7 +4,7 @@ module Agro
   module Reglas
     CATEGORIAS = %w[terminacion instalacion estructura mantencion_propietario mal_uso].freeze
     CON_GARANTIA = %w[terminacion instalacion estructura].freeze
-    # Estructura: 10 años según LGUC art. 18, por confirmar con legal.
+    # LGUC art. 18: recepción DOM (10/5); inscripción CBR (3).
     PLAZOS_DEFAULT = { 'terminacion' => 3, 'instalacion' => 5, 'estructura' => 10 }.freeze
     CONFIG_DEFAULT = {
       'umbralConfianza' => 0.7,
@@ -21,22 +21,25 @@ module Agro
       c
     end
 
-    def vencimiento(fecha_recepcion, categoria, plazos = PLAZOS_DEFAULT)
+    def vencimiento(fecha_recepcion, categoria, plazos = PLAZOS_DEFAULT, fecha_inscripcion: nil)
       return nil unless CON_GARANTIA.include?(categoria)
-
-      Date.iso8601(fecha_recepcion.to_s) >> (12 * plazos.fetch(categoria))
+      inicio = categoria == 'terminacion' ? fecha_inscripcion : fecha_recepcion
+      return nil if inicio.to_s.empty?
+      Date.iso8601(inicio.to_s) >> (12 * plazos.fetch(categoria))
+    rescue Date::Error
+      nil
     end
 
     # => { cubierta: bool, vence: Date|nil }
-    def cobertura(categoria:, fecha_recepcion:, plazos: PLAZOS_DEFAULT, hoy: Date.today)
-      vence = vencimiento(fecha_recepcion, categoria, plazos)
-      { cubierta: !vence.nil? && hoy <= vence, vence: vence }
+    def cobertura(categoria:, fecha_recepcion:, fecha_inscripcion: nil, plazos: PLAZOS_DEFAULT, hoy: Date.today)
+      vence = vencimiento(fecha_recepcion, categoria, plazos, fecha_inscripcion: fecha_inscripcion)
+      { cubierta: !vence.nil? && hoy <= vence, vence: vence, falta_fecha: CON_GARANTIA.include?(categoria) && vence.nil? }
     end
 
-    def garantias(fecha_recepcion, plazos: PLAZOS_DEFAULT, hoy: Date.today)
+    def garantias(fecha_recepcion, fecha_inscripcion: nil, plazos: PLAZOS_DEFAULT, hoy: Date.today)
       CON_GARANTIA.map do |tipo|
-        vence = vencimiento(fecha_recepcion, tipo, plazos)
-        { 'tipo' => tipo, 'vence' => vence.iso8601, 'vigente' => hoy <= vence, 'diasRestantes' => (vence - hoy).to_i }
+        vence = vencimiento(fecha_recepcion, tipo, plazos, fecha_inscripcion: fecha_inscripcion)
+        { 'tipo' => tipo, 'vence' => vence&.iso8601, 'vigente' => vence && hoy <= vence, 'diasRestantes' => vence && (vence - hoy).to_i }
       end
     end
 

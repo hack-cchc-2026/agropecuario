@@ -47,6 +47,56 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; -webkit-font-smoothing: antialiased; }
+:root[data-tema="oscuro"] {
+  --canvas: #15121e; --superficie: #211c2e; --recesado: #30273f;
+  --texto: #ece5f6; --fuerte: #fff6ff; --sutil: #c1b5cf;
+  --linea: #b49ac842; --hairline: #b49ac829; --enlace: #dfacff;
+  --acento: #a337be; --acento-hover: #bb48d7; --acento-suave: #392144;
+  --marca-suave: #392144; --info: #c2b2ff; --info-suave: #302646;
+  --aviso: #ffd094; --aviso-suave: #3d2d18;
+  --mal: #ffaba3; --mal-suave: #462625; --ok: #9ae1bb; --ok-suave: #19382c;
+}
+input, select, textarea { color-scheme: inherit; }
+img, video { max-width: 100%; }
+.contenido, .tarjeta, .formulario, .formulario label, .fila-campos > *, .barra-acciones { min-width: 0; }
+.formulario { width: 100%; }
+.formulario input, .formulario select, .formulario textarea { width: 100%; min-width: 0; max-width: 100%; }
+.formulario label, .editar-persona, .editar-persona label { white-space: normal; overflow-wrap: anywhere; }
+.pagina-cabecera, .fila-espaciada { flex-wrap: wrap; }
+.tarjeta p, .tarjeta dd, .kpi, .respuesta-tarjeta, .llamada-visita { overflow-wrap: anywhere; }
+.preferencias-vista { position: relative; color: var(--texto); font-size: 0.86667rem; }
+.preferencias-vista summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); }
+.preferencias-vista summary::-webkit-details-marker { display: none; }
+.preferencias-vista[open] summary { border-color: var(--acento); }
+.preferencias-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 300px; max-width: calc(100vw - 32px); max-height: 70dvh; overflow-y: auto; padding: 18px; z-index: 90; border-radius: 14px; background: var(--superficie); border: 1px solid var(--linea); box-shadow: 0 12px 38px #0003; }
+.preferencias-panel > * + * { margin-top: 16px; }
+.preferencias-panel p { color: var(--fuerte); }
+.preferencias-panel [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--acento); }
+.preferencias-panel .tamano-texto > span { flex-basis: 100%; }
+.login-cabecera, .pl-cuenta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.login-cabecera { margin-bottom: 24px; }
+.garantias-circulares { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-block: 20px; }
+.garantia-card { padding: 22px; border: 1px solid var(--linea); border-radius: 18px; background: var(--superficie); text-align: center; min-width: 0; box-shadow: var(--sombra-xs); }
+.garantia-anillo { position: relative; width: 148px; max-width: 100%; margin: 16px auto; color: var(--acento); }
+.garantia-anillo svg { display: block; width: 100%; height: auto; transform: rotate(-90deg); }
+.garantia-anillo circle { fill: none; stroke-width: 9; }
+.garantia-anillo .pista { stroke: var(--recesado); }
+.garantia-anillo .avance { stroke: currentColor; stroke-linecap: round; }
+.garantia-anillo > span { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; color: var(--fuerte); }
+.garantia-anillo strong { font-size: 1.6rem; line-height: 1.2; }
+.garantia-anillo small { font-size: 0.75rem; }
+.garantia-card.vencida .garantia-anillo { color: var(--mal); }
+.garantia-card.sin-fecha .garantia-anillo .pista { stroke-dasharray: 4 5; }
+.garantia-card h3 { margin-bottom: 4px; }
+@media (max-width: 700px) {
+  .shell .barra-acciones { flex-wrap: wrap; gap: 8px; }
+  .shell .barra-superior { gap: 10px; }
+  .shell .agente-lateral { inset: 0; }
+  .fila-campos { grid-template-columns: minmax(0, 1fr); }
+  .tarjeta, .pagina-cabecera + .tarjeta, .tarjeta:first-child { padding: 18px; }
+  .preferencias-panel { position: fixed; top: auto; right: 16px; left: 16px; width: auto; margin-top: 8px; }
+  .pl-cuenta { gap: 8px; }
+}
 * { scrollbar-width: thin; scrollbar-color: #d6cdee transparent; }
 h1, h2 { text-wrap: balance; }
 p { text-wrap: pretty; margin: 0 0 8px; }
@@ -64,31 +114,37 @@ h3 { font-size: 1.06667rem; font-weight: 600; color: var(--fuerte); margin: 0 0 
 
 /* Bloques de contenido: planos, separados por línea fina, sin recuadros */
 .tarjeta {
-  background: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0;
-  padding: 20px 0; margin: 0;
+  background: var(--superficie); border: 1px solid var(--linea); border-radius: 18px;
+  padding: 22px; margin: 0 0 20px; box-shadow: var(--sombra-xs); min-width: 0;
 }
-.pagina-cabecera + .tarjeta, .tarjeta:first-child { border-top: 0; padding-top: 0; }
+.pagina-cabecera + .tarjeta, .tarjeta:first-child { padding-top: 22px; }
 .tarjeta.apagada { opacity: 0.55; }
 .pila { display: flex; flex-direction: column; }
-.rejilla-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); column-gap: 40px; }
-.rejilla-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 32px; }
-.rejilla-2 > .tarjeta, .rejilla-3 > .tarjeta { border-top: 1px solid var(--hairline); padding-top: 20px; }
+.rejilla-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; }
+.rejilla-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px; }
+.rejilla-2 > .tarjeta, .rejilla-3 > .tarjeta { margin-bottom: 0; }
 .fila-espaciada { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 .pagina-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-.pagina-cabecera > .acciones { flex-wrap: nowrap; flex-shrink: 0; }
+.pagina-cabecera > .acciones { flex-wrap: wrap; }
 .pagina-cabecera p { color: var(--sutil); margin: 0; }
 
-/* Indicadores: números en fila, divididos por línea vertical */
+/* Las tarjetas se redistribuyen también al agrandar el texto. */
 .kpis {
-  display: flex; flex-wrap: wrap; column-gap: 48px;
-  border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); margin-bottom: 28px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px;
+  margin-bottom: 28px;
 }
-.kpi { display: flex; flex-direction: column; padding: 16px 0; background: none; border: 0; min-width: 120px; max-width: 200px; }
+.kpi { display: flex; flex-direction: column; gap: 8px; padding: 20px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 16px; min-width: 0; box-shadow: var(--sombra-xs); }
 .kpi-valor { order: 2; font-size: 1.86667rem; font-weight: 600; line-height: 1.2; color: var(--fuerte); font-variant-numeric: tabular-nums; }
 .kpi-etiqueta { order: 1; font-size: 0.86667rem; font-weight: 500; color: var(--sutil); }
 .kpi .sutil { order: 3; font-size: 0.8rem; }
+
+.cobros-residente { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.cobro-residente { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--linea); border-radius: 12px; min-width: 0; }
+.cobro-residente > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cobro-concepto { flex: 1 1 14rem; }
+.cobro-importe { display: flex; flex: 1 1 7rem; flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* Botones */
 .boton {
@@ -219,10 +275,11 @@ textarea { min-height: 80px; resize: vertical; }
 /* ===== Shell: menú morado con el logo, barra de saludo, contenido y asistente ===== */
 .shell {
   display: grid;
+  width: 100%; max-width: 100%; min-width: 0;
   grid-template-columns: 248px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "nav top" "nav main";
-  height: calc(100dvh - 56px); overflow: hidden; background: var(--canvas);
+  height: 100dvh; overflow: hidden; background: var(--canvas);
 }
 .shell.con-agente { grid-template-columns: 248px minmax(0, 1fr) 340px; grid-template-areas: "nav top top" "nav main agente"; }
 
@@ -321,7 +378,7 @@ textarea { min-height: 80px; resize: vertical; }
 .agente-entrada .boton { align-self: flex-end; }
 
 @media (max-width: 900px) {
-  .shell, .shell.con-agente { grid-template-columns: 1fr; grid-template-areas: "top" "main"; }
+  .shell, .shell.con-agente { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "main"; }
   .shell .agente-lateral { position: fixed; inset: 56px 0 0; z-index: 30; border-left: 0; }
   .shell .lateral {
     position: fixed; inset: 56px auto 0 0; width: min(300px, 86vw); z-index: 40;
@@ -542,6 +599,19 @@ textarea { min-height: 80px; resize: vertical; }
 .tabla.personas tr.apagada td { opacity: 0.55; }
 .tabla.personas .fila-edicion td { background: var(--acento-suave); }
 .editar-persona { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; align-items: end; max-width: none; padding: 8px 0; }
+@media (max-width: 700px) {
+  .tabla.personas, .tabla.personas tbody, .tabla.personas tr, .tabla.personas td {
+    display: block; width: 100%; min-width: 0;
+  }
+  .tabla.personas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabla.personas tbody { display: grid; gap: 16px; }
+  .tabla.personas tr { padding: 14px; border: 1px solid var(--linea); border-radius: 12px; }
+  .tabla.personas td { padding: 6px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .tabla.personas td:nth-child(2)::before { content: 'Qué hace'; display: block; color: var(--sutil); font-size: 0.8rem; }
+  .tabla.personas td:nth-child(3)::before { content: 'Teléfono'; display: block; color: var(--sutil); font-size: 0.8rem; }
+  .tabla.personas select { width: 100%; min-width: 0; max-width: 100%; }
+  .tabla.personas .acciones { display: flex; flex-wrap: wrap; }
+}
 
 /* Campo que la API marcó como faltante */
 [aria-invalid="true"] { border-color: var(--magenta) !important; box-shadow: 0 0 0 3px rgb(198 0 126 / 0.18) !important; }
@@ -560,7 +630,7 @@ textarea { min-height: 80px; resize: vertical; }
 .aviso li { padding: 3px 10px; border-radius: 999px; background: var(--acento-suave); color: var(--acento-hover); font-size: 0.86667rem; font-weight: 600; }
 
 /* Controles siempre visibles, también en portada, acceso y chat móvil. */
-.tamano-texto { position: sticky; top: 0; z-index: 70; height: 56px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 4px 20px; border-bottom: 1px solid var(--linea); background: var(--superficie); color: var(--texto); font-size: 14px; }
+.tamano-texto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--texto); font-size: 0.93333rem; }
 .tamano-texto button { font: inherit; font-weight: 600; min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--linea); border-radius: 8px; background: var(--recesado); color: var(--texto); cursor: pointer; }
 .tamano-texto button:disabled { opacity: 0.45; cursor: default; }
 .tamano-texto output { min-width: 40px; text-align: center; }
@@ -594,6 +664,17 @@ textarea { min-height: 80px; resize: vertical; }
 .respuesta-tarjeta p + p { margin-top: 8px; }
 .agente-cuerpo { background: var(--canvas); }
 .shell .contenido .visita-con-llamada, .respuesta-tarjeta { min-width: 0; }
+.llamada-real { display: grid; gap: 10px; padding: 14px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 12px; }
+.llamada-real p { margin: 0; }
+.tabla .fila-edicion td { white-space: normal; }
+.tabla .editar-persona { max-width: 100%; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.editar-persona > .acciones { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  .shell .fila-campos, .login .fila-campos { grid-template-columns: minmax(0, 1fr); }
+  .shell .barra-acciones { flex-wrap: wrap; }
+  .shell .agente-lateral { inset: 0; }
+  .boton.chico { white-space: normal; }
+}
 @media (max-width: 600px) {
   .tamano-texto { justify-content: center; padding-inline: 8px; gap: 6px; }
   .visita-datos { grid-template-columns: 1fr; gap: 16px; }

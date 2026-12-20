@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import TamanoTexto from '../components/TamanoTexto.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
 
 // Login limpio: correo y contraseña. Los datos que faltan los revisa la API y salen en un pop-up.
@@ -31,7 +32,7 @@ export default function Login() {
   return (
     <div className="login">
       <div className="login-caja">
-        <Link className="volver" to="/">Volver a la portada</Link>
+        <div className="login-cabecera"><Link className="volver" to="/">Volver a la portada</Link><TamanoTexto /></div>
         <img className="login-logo" src="/llavi-cara.png" alt="" width="72" height="72" />
         <h1>{titulo}</h1>
         {modo === 'recuperar' && (

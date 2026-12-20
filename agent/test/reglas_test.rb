@@ -5,10 +5,19 @@ class ReglasTest < Minitest::Test
   CONFIG = R.config_con_defaults({})
 
   def test_terminacion_cubierta_hasta_tres_anios
-    r = R.cobertura(categoria: 'terminacion', fecha_recepcion: '2024-03-01', hoy: Date.new(2027, 3, 1))
+    r = R.cobertura(categoria: 'terminacion', fecha_recepcion: '2023-01-01', fecha_inscripcion: '2024-03-01', hoy: Date.new(2027, 3, 1))
     assert r[:cubierta]
     assert_equal Date.new(2027, 3, 1), r[:vence]
-    refute R.cobertura(categoria: 'terminacion', fecha_recepcion: '2024-03-01', hoy: Date.new(2027, 3, 2))[:cubierta]
+    refute R.cobertura(categoria: 'terminacion', fecha_recepcion: '2023-01-01', fecha_inscripcion: '2024-03-01', hoy: Date.new(2027, 3, 2))[:cubierta]
+  end
+
+  def test_no_inventa_inscripcion_ni_rechaza_automaticamente_sin_fecha
+    r = R.cobertura(categoria: 'terminacion', fecha_recepcion: '2024-03-01')
+    assert_nil r[:vence]
+    assert r[:falta_fecha]
+    g = R.garantias('2024-03-01').find { |x| x['tipo'] == 'terminacion' }
+    assert_nil g['vigente']
+    assert_nil g['diasRestantes']
   end
 
   def test_instalacion_cinco_y_estructura_diez
@@ -17,7 +26,7 @@ class ReglasTest < Minitest::Test
   end
 
   def test_plazos_configurables
-    assert_equal Date.new(2030, 3, 1), R.vencimiento('2024-03-01', 'estructura', 'estructura' => 6)
+    assert_equal Date.new(2030, 3, 1), R.vencimiento('2024-03-01', 'estructura', { 'estructura' => 6 })
   end
 
   def test_mantencion_y_mal_uso_nunca_cubiertas

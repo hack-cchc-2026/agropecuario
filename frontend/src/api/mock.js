@@ -5,7 +5,7 @@
 import { USUARIOS_DEMO, arrendatarioIdMock, cuentasMock } from './usuarios-demo.js';
 import { rutaAgenda, visitaParaOrden } from './mockAgenda.js';
 import { rutaNegocio } from './mockNegocio.js';
-import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
+import { garantiasVivienda, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, hoyIso } from '../lib/garantia.js';
 import { diaLargo } from '../lib/formato.js';
 
 const CLAVE = 'agro.mock.v2';
@@ -34,6 +34,7 @@ function semilla() {
     {
       id: 'viv-504', proyectoId: 'proy-aromos', proyectoNombre: 'Edificio Los Aromos', codigo: 'Torre A - 504',
       direccion: 'Av. Los Aromos 1200, Ñuñoa', fechaRecepcion: '2024-03-01', propietario: 'Matías Fuentes', arrendatario: null,
+      fechaInscripcion: '2024-04-15', fuente: 'demo',
       equipos: [
         { tipo: 'calefont', marca: 'Splendid', instaladoEn: '2024-02-10', mantencionCadaMeses: 12 },
         { tipo: 'ventanas de aluminio', marca: 'Indalum', instaladoEn: '2024-01-20', mantencionCadaMeses: 12 },
@@ -266,13 +267,15 @@ function simularDecision(db, sol) {
   const cfg = db.config;
   let cubierta = false;
   let venceGarantia = null;
+  const garantia = garantiasVivienda(viv, cfg.plazosGarantiaAnios).find((g) => g.tipo === categoria);
   if (['terminacion', 'instalacion', 'estructura'].includes(categoria)) {
-    venceGarantia = sumarAnios(viv.fechaRecepcion, cfg.plazosGarantiaAnios[categoria]);
-    cubierta = venceGarantia >= hoyIso();
+    venceGarantia = garantia.vence;
+    cubierta = garantia.vigente === true;
   }
   const responsable = !cubierta ? 'propietario' : categoria === 'instalacion' ? 'subcontratista:prov-2' : 'constructora';
   const confianza = categoria === 'terminacion' && !PALABRAS[4].re.test(sol.descripcion) ? 0.55 : 0.86;
   const motivos = [];
+  if (garantia && !garantia.conocida) motivos.push('Falta la fecha legal de inicio: revisar documentos antes de decidir la cobertura');
   if (categoria === 'estructura') motivos.push('Falla de estructura: siempre la revisa una persona');
   if (!cubierta) motivos.push('Garantía rechazada o no aplica: lo confirma una persona');
   if (confianza < cfg.umbralConfianza) motivos.push(`Confianza ${confianza} bajo el umbral ${cfg.umbralConfianza}`);
@@ -333,7 +336,7 @@ function simularDecision(db, sol) {
     categoria, cubierta, venceGarantia, responsable, fechaPropuesta: cubierta ? masDias(urgenciaDias) : null,
     requiereAprobacion: motivos.length > 0, motivosAprobacion: motivos,
     motivo: `Corresponde a ${ETIQUETA_CATEGORIA[categoria].toLowerCase()} según el manual del propietario (pág. ${pagina}). ${
-      venceGarantia ? `Garantía ${cubierta ? 'vigente' : 'vencida'} desde la recepción del ${fechaCorta(viv.fechaRecepcion)}.` : 'No es una falla cubierta por garantía.'
+      venceGarantia ? `Garantía ${cubierta ? 'vigente' : 'vencida'} desde la ${garantia.base} del ${fechaCorta(garantia.inicio)}.` : garantia ? 'Falta la fecha para calcular el plazo: lo revisará una persona.' : 'No es una falla cubierta por garantía.'
     }`,
     cita: frag ? { documento: frag.documento, pagina: frag.pagina, texto: frag.texto } : null,
     costoEstimado: null, confianza, modelo: 'simulacion-local',
@@ -407,7 +410,16 @@ export async function mockFetch(method, path, body) {
     if (seg.length === 1) return res(viviendasVisibles().filter((v) => !q.proyectoId || v.proyectoId === q.proyectoId));
     const viv = viviendasVisibles().find((v) => v.id === seg[1]);
     if (!viv) throw new Error('404 vivienda no encontrada');
-    if (seg[2] === 'garantias') return calcularGarantias(viv.fechaRecepcion, db.config.plazosGarantiaAnios);
+    if (seg[2] === 'garantias') return garantiasVivienda(viv, db.config.plazosGarantiaAnios);
+    if (seg[2] === 'fechas' && method === 'PATCH') {
+      if (!['admin', 'superadmin', 'trabajador'].includes(u?.rol)) throw new Error('Solo el equipo de administración registra las fechas');
+      const f = body.fechaInscripcion;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '') || !Number.isFinite(Date.parse(f)) || f > hoyIso()) throw new Error('Ingresa una fecha de inscripción válida y no futura');
+      viv.fechaInscripcion = f;
+      viv.ficha = { ...viv.ficha, fechaInscripcion: f };
+      guardar(db);
+      return viv;
+    }
     if (seg[2] === 'mantenciones') return res(db.mantenciones[viv.id] || []);
     return res(viv);
   }
@@ -494,6 +506,9 @@ export async function mockFetch(method, path, body) {
     if (!dec) throw new Error('404 decisión no encontrada');
     const sol = db.solicitudes.find((s) => s.id === dec.solicitudId);
     if (seg[2] === 'aprobar') {
+      if (['terminacion', 'instalacion', 'estructura'].includes(dec.categoria) && !dec.venceGarantia) {
+        throw new Error('Esta propuesta no pudo calcular la garantía. Completa la fecha y corrige la cobertura de la propuesta antes de aprobarla.');
+      }
       dec.estado = 'aprobada';
       if (dec.cubierta) crearOrdenDesde(db, dec);
       else sol.estado = 'rechazada';

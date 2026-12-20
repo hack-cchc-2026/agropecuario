@@ -1,6 +1,6 @@
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
-import { calcularGarantias } from '../../lib/garantia.js';
+import { garantiasVivienda } from '../../lib/garantia.js';
 import { Estado, Pagina, fechaCorta } from '../../components/ui.jsx';
 
 export default function Garantias() {
@@ -12,7 +12,7 @@ export default function Garantias() {
   return (
     <Pagina
       titulo="Garantías"
-      subtitulo="Vencimientos por vivienda, calculados desde la recepción definitiva. Lo que vence en 30 días se marca."
+      subtitulo="Estructura e instalaciones desde recepción DOM; terminaciones desde inscripción CBR. Sin fecha no se presume vencimiento."
     >
       <Estado cargando={cargando} error={error}>
         {datos && (
@@ -23,7 +23,7 @@ export default function Garantias() {
             <tbody>
               {datos.viviendas.map((v) => {
                 const g = Object.fromEntries(
-                  calcularGarantias(v.fechaRecepcion, datos.config.plazosGarantiaAnios).map((x) => [x.tipo, x]),
+                  garantiasVivienda(v, datos.config.plazosGarantiaAnios).map((x) => [x.tipo, x]),
                 );
                 return (
                   <tr key={v.id}>
@@ -31,8 +31,8 @@ export default function Garantias() {
                     <td>{fechaCorta(v.fechaRecepcion)}</td>
                     {['terminacion', 'instalacion', 'estructura'].map((t) => (
                       <td key={t} className={celda(g[t], datos.config.diasAvisoGarantia)}>
-                        {fechaCorta(g[t].vence)}
-                        <span className="sutil"> {g[t].vigente ? `(${g[t].diasRestantes} días)` : '(vencida)'}</span>
+                        {g[t].conocida ? fechaCorta(g[t].vence) : 'Falta fecha de inicio'}
+                        {g[t].conocida && <span className="sutil"> {g[t].vigente ? `(${g[t].diasRestantes} días)` : '(vencida)'}</span>}
                       </td>
                     ))}
                   </tr>
@@ -47,6 +47,7 @@ export default function Garantias() {
 }
 
 function celda(g, diasAviso) {
+  if (!g.conocida) return '';
   if (!g.vigente) return 'celda-mal';
   if (g.diasRestantes <= diasAviso) return 'celda-aviso';
   return '';

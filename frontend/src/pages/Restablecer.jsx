@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import TamanoTexto from '../components/TamanoTexto.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
 
 // Llega desde el enlace del correo: crea la contraseña nueva y entra.
@@ -24,6 +25,7 @@ export default function Restablecer() {
   return (
     <div className="login">
       <div className="login-caja">
+        <TamanoTexto />
         <Link className="volver" to="/entrar">Volver a entrar</Link>
         <img className="login-logo" src="/llavi-cara.png" alt="" width="72" height="72" />
         <h1>{params.get('bienvenida') ? 'Bienvenido a PostLlave: crea tu contraseña' : 'Crea tu contraseña nueva'}</h1>
