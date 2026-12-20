@@ -435,9 +435,12 @@ public final class App {
     // Una sola escala en toda la plataforma (semáforo + prioridad), derivada del triaje del agente:
     // urgente → crítica/alta · alta → moderada/alta · media → moderada/media · baja → leve/baja.
     // Un reclamo marcado urgente por la regla de palabras es crítico aunque el agente aún no lo vea.
-    static final String TRIAJE = " case when s.urgente or d.prioridad = 'urgente' then 'urgente'"
-            + "      when d.prioridad in ('alta','media') then 'moderada' when d.prioridad = 'baja' then 'leve' end as criticidad,"
-            + " case when s.urgente or d.prioridad in ('urgente','alta') then 'alta' else d.prioridad end as prioridad,";
+    // Decisiones antiguas sin prioridad: se deduce de la categoría (estructura/instalación pesan más)
+    static final String PRIO = "coalesce(d.prioridad, case d.categoria when 'estructura' then 'alta'"
+            + " when 'instalacion' then 'media' when 'terminacion' then 'baja' when 'mantencion_propietario' then 'baja' end)";
+    static final String TRIAJE = " case when s.urgente or " + PRIO + " = 'urgente' then 'urgente'"
+            + "      when " + PRIO + " in ('alta','media') then 'moderada' when " + PRIO + " = 'baja' then 'leve' end as criticidad,"
+            + " case when s.urgente or " + PRIO + " in ('urgente','alta') then 'alta' else " + PRIO + " end as prioridad,";
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
