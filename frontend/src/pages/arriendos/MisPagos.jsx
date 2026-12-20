@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
+import { config } from '../../config.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Kpi, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, TEXTO_COBRO, TIPO_COBRO, TONO_COBRO, periodo, pesos } from '../../lib/formato.js';
@@ -32,7 +33,7 @@ export default function MisPagos() {
   const pagados = lista.filter((c) => c.estado === 'pagado');
 
   return (
-    <Pagina titulo="Mis pagos" subtitulo="Arriendo y cuentas de tu vivienda. Te recordamos por correo y WhatsApp antes del vencimiento.">
+    <Pagina titulo="Mis pagos" subtitulo={config.apiMode === 'mock' ? 'Arriendo y cuentas de tu vivienda. Demo local: pagos y avisos simulados, sin cobros ni envíos reales.' : 'Arriendo y cuentas de tu vivienda. Te recordamos por correo y WhatsApp antes del vencimiento.'}>
       <Estado cargando={cargando} error={error} vacio={lista.length === 0 && 'No tienes cobros.'}>
         <div className="kpis">
           <Kpi etiqueta="Por pagar" valor={pesos(total)} />
@@ -106,7 +107,7 @@ export function PagoPrueba() {
         ) : <p className="sutil">Cobro {id}</p>}
         {estado === 'pagado' ? (
           <>
-            <p className="ok-texto">Pago aprobado. Te enviamos el comprobante por correo y WhatsApp.</p>
+            <p className="ok-texto">{config.apiMode === 'mock' ? 'Pago de prueba registrado. No se cobró dinero ni se enviaron comprobantes.' : 'Pago aprobado. Te enviamos el comprobante por correo y WhatsApp.'}</p>
             <Link className="boton" to="/mis-pagos">Volver a mis pagos</Link>
           </>
         ) : (

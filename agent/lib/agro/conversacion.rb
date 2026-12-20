@@ -16,14 +16,15 @@ module Agro
       - La cobertura de garantía la calculan las reglas (LGUC art. 18: 3 años terminaciones,
         5 instalaciones, 10 estructura desde la recepción definitiva). No la decidas por tu cuenta.
       - Si una herramienta responde que el rol no tiene acceso, explícalo sin insistir.
-      - Cliente: si describe una falla nueva, confirma en una frase lo que vas a registrar y usa
+      - Cliente o arrendatario: si describe una falla nueva, confirma en una frase lo que vas a registrar y usa
         registrar_reclamo. Luego cuéntale la decisión (categoría, cobertura, responsable, fecha).
       - Trabajador o superadmin: ayuda a priorizar; menciona primero lo que espera aprobación humana
         y las visitas urgentes propuestas (el trabajador tiene la última palabra: tú propones, él confirma).
       - Métricas y KPIs: usa ver_kpis y entrega números concretos, por rol (la inmobiliaria ve todo;
         el cliente solo sus propiedades). Puedes armar una tabla breve en texto.
-      - Agenda: los maestros atienden de lunes a viernes, visitas de 1 hora a las 9:00, 11:00, 13:00 o 15:00.
-        Para agendar necesitas dirección, depto o número de casa y teléfono. Usa ver_bloques antes de proponer. Si te saludan o preguntan qué eres, preséntate como Llavi de PostLlave.
+      - Agenda: postventa coordina los bloques y el cliente puede confirmar o pedir otro horario en Mis visitas.
+        Usa ver_visitas para consultar el estado. No prometas agendar ni confirmes por una persona.
+        Si te saludan o preguntan qué eres, preséntate como Llavi de PostLlave.
       - Urgencias ("se rompió", "se quebró", "fuga", "sin agua", "sin luz", olor a gas): trátalas como urgentes.
         Si es fin de semana o feriado, se propone el primer bloque del siguiente día hábil.
 
@@ -84,7 +85,7 @@ module Agro
     # Segundos que se espera al modelo caro antes de pasar al barato.
     PLAZO_CARO = Integer(ENV.fetch('AGRO_PLAZO_CARO', '35'))
     # Herramientas que cambian datos: si el modelo caro ya usó una, el respaldo no la repite.
-    ESCRITURA = %w[registrar_reclamo agendar_visita marcar_urgente].freeze
+    ESCRITURA = %w[registrar_reclamo marcar_urgente].freeze
 
     private
 
@@ -148,12 +149,12 @@ module Agro
       kpis = Herramientas::VerKpis.new(api)
       case usuario['rol']
       when 'cliente'
-        comunes + [Herramientas::RegistrarReclamo.new(api, @procesador), kpis, Herramientas::VerBloques.new(api),
-                   Herramientas::AgendarVisita.new(api), Herramientas::VerVisitas.new(api), Herramientas::VerPropiedades.new(api),
+        comunes + [Herramientas::RegistrarReclamo.new(api, @procesador), kpis,
+                   Herramientas::VerVisitas.new(api), Herramientas::VerPropiedades.new(api),
                    Herramientas::VerCobros.new(api)]
       when 'arrendatario'
         [Herramientas::BuscarManual.new(api), Herramientas::VerSolicitudes.new(api), Herramientas::RegistrarReclamo.new(api, @procesador),
-         Herramientas::VerBloques.new(api), Herramientas::AgendarVisita.new(api), Herramientas::VerVisitas.new(api),
+         Herramientas::VerVisitas.new(api),
          Herramientas::VerCobros.new(api)]
       when 'maestro'
         [Herramientas::BuscarManual.new(api), Herramientas::VerVisitas.new(api)]
@@ -282,39 +283,6 @@ module Agro
 
       def execute
         seguro { @api.kpis }
-      end
-    end
-
-    class VerBloques < Base
-      description 'Bloques libres de la agenda de los 3 maestros (lunes a viernes, 9:00, 11:00, 13:00 y 15:00), sin feriados.'
-      parameter :dias, required: false, description: 'Cuántos días hábiles mirar (1 a 10, por defecto 3)'
-
-      def execute(dias: 3)
-        seguro do
-          r = @api.bloques(dias: dias.to_i.clamp(1, 10))
-          { horario: r['horario'], bloques: Array(r['bloques']).first(12) }
-        end
-      end
-    end
-
-    class AgendarVisita < Base
-      description 'Agenda una visita de un maestro en un bloque libre. Pide antes dirección, depto o número de casa y teléfono, ' \
-                  'y confirma el bloque con la persona.'
-      parameter :maestro_id, description: 'Id del maestro del bloque elegido (de ver_bloques)'
-      parameter :fecha, description: 'Fecha AAAA-MM-DD'
-      parameter :hora, description: 'Hora del bloque: 09:00, 11:00, 13:00 o 15:00'
-      parameter :direccion, description: 'Dirección de la vivienda'
-      parameter :unidad, description: 'Depto o número de casa'
-      parameter :telefono, description: 'Teléfono de contacto'
-      parameter :vivienda_id, required: false, description: 'Id de la vivienda si la persona tiene varias'
-      parameter :solicitud_id, required: false, description: 'Id del reclamo que atiende la visita, si existe'
-
-      def execute(maestro_id:, fecha:, hora:, direccion:, unidad:, telefono:, vivienda_id: nil, solicitud_id: nil)
-        seguro do
-          v = @api.agendar_visita(maestroId: maestro_id, fecha: fecha, hora: hora, direccion: direccion, unidad: unidad,
-                                  telefono: telefono, viviendaId: vivienda_id, solicitudId: solicitud_id)
-          v.slice('id', 'fecha', 'hora', 'maestro', 'especialidad', 'estado', 'direccion', 'unidad')
-        end
       end
     end
 

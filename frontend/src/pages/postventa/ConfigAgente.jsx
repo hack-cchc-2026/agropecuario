@@ -18,7 +18,7 @@ export default function ConfigAgente() {
     setForm({ ...form, plazosGarantiaAnios: { ...form.plazosGarantiaAnios, [tipo]: Number(e.target.value) } });
 
   return (
-    <Pagina titulo="Reglas de aprobación" subtitulo="Hasta dónde decide solo el asistente. Estas reglas son fijas: el asistente no se las puede saltar.">
+    <Pagina titulo="Reglas de aprobación" subtitulo="Configura los límites del asistente. Las fallas de estructura y las garantías rechazadas siempre requieren revisión humana.">
       <Estado cargando={cargando} error={error}>
         {form && (
           <form noValidate

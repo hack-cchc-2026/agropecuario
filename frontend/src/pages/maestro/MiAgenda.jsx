@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { DIAS_HABILES, Etiqueta, HORAS, TONO_VISITA, diaLargo } from '../../lib/formato.js';
+import { pasoVisita } from '../../lib/flujoReclamo.js';
 
 // Maestro: sus visitas (próximas e historial) y su disponibilidad semanal.
 export default function MiAgenda() {
@@ -26,24 +27,25 @@ export default function MiAgenda() {
   const historial = lista.filter((v) => ['realizada', 'cancelada'].includes(v.estado));
 
   return (
-    <Pagina titulo="Mis visitas" subtitulo="Visitas de 1 hora. Tras la hora agendada la visita se cierra sola y se avisa al propietario y a postventa.">
-      {fallo && <p className="error">{fallo}</p>}
-      <Tarjeta titulo="Próximas visitas">
-        <Estado cargando={cargando} error={error} vacio={proximas.length === 0 && 'No tienes visitas agendadas.'}>
+    <Pagina titulo="Mis visitas" subtitulo="Después de la hora agendada puedes registrar la visita realizada. Postventa verifica la reparación y cierra la orden con una foto del trabajo terminado.">
+      {fallo && <p className="error" role="alert">{fallo}</p>}
+      <Tarjeta titulo="Visitas pendientes de realizar">
+        <Estado cargando={cargando} error={error} reintentar={recargar} vacio={proximas.length === 0 && 'No tienes visitas agendadas.'}>
           <ul className="lista-visitas">
             {proximas.map((v) => (
               <li key={v.id} className={v.urgente ? 'urgente' : ''}>
                 <div>
                   <strong>{diaLargo(v.fecha)} · {v.hora}</strong> — {v.direccion} {v.unidad}
+                  {v.solicitudId && <div className="mono sutil">Reclamo {v.solicitudId}</div>}
                   <div className="sutil">
                     {[v.cliente || 'Cliente', v.telefono, v.descripcion].filter(Boolean).join(' · ')}
                   </div>
                   {v.notas && <div className="sutil">Notas: {v.notas}</div>}
+                  <div className="sutil">{pasoVisita(v).siguiente}</div>
                 </div>
                 <div className="acciones">
                   {v.urgente && <Etiqueta tono="mal">urgente</Etiqueta>}
-                  <Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado === 'propuesta' ? 'espera confirmación de postventa' : v.estado}</Etiqueta>
-                  {v.confirmacionCliente === 'confirmada' && <Etiqueta tono="ok">cliente confirmó</Etiqueta>}
+                  <Etiqueta tono={TONO_VISITA[v.estado]}>{pasoVisita(v).estado}</Etiqueta>
                   {v.estado === 'agendada' && new Date(`${v.fecha}T${v.hora}`) <= new Date() && (
                     <>
                       <input

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider.jsx';
 import { ROLES } from './config.js';
 import Login from './pages/Login.jsx';
@@ -72,7 +72,7 @@ const TRABAJADOR = [
     ['/ordenes', 'Órdenes de trabajo', Ordenes],
     ['/ordenes-agendadas', 'Órdenes con fecha', Agenda],
     ['/cierre', 'Cerrar un trabajo', Cierre],
-    ['/avisos', 'Mensajes enviados', Notificaciones],
+    ['/avisos', 'Registro de mensajes', Notificaciones],
     ['/desempeno', 'Desempeño de la constructora', Desempeno],
     ['/proveedores', 'Constructora y proveedores', Proveedores],
     ['/gasto', 'Gasto de la inmobiliaria', Gasto],
@@ -151,11 +151,28 @@ const SECCIONES = { superadmin: SUPERADMIN, admin: ADMIN, trabajador: TRABAJADOR
 
 // Rutas fuera del menú (vuelta de la pasarela de pago)
 const EXTRA = [['/pago-prueba/:id', PagoPrueba], ['/pagos/resultado', ResultadoPago]];
+const RUTAS_SIN_CHAT = new Set(['/reportar', '/bandeja', '/agenda', '/agendar', '/mi-agenda', '/ordenes']);
 
 export default function App() {
   const { usuario, salir } = useAuth();
-  const [agenteAbierto, setAgenteAbierto] = useState(() => window.innerWidth > 1100);
+  const { pathname, key } = useLocation();
+  const [preferenciaChat, setPreferenciaChat] = useState(null);
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const botonMenu = useRef(null);
+  const lateral = useRef(null);
+  const agenteAbierto = preferenciaChat?.key === key
+    ? preferenciaChat.abierto : window.innerWidth > 1100 && !RUTAS_SIN_CHAT.has(pathname);
+  const mostrarChat = (abierto) => setPreferenciaChat({ key, abierto });
+  const cerrarMenu = () => {
+    setMenuAbierto(false);
+    botonMenu.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!menuAbierto) return undefined;
+    const cuadro = requestAnimationFrame(() => lateral.current?.querySelector('a')?.focus());
+    return () => cancelAnimationFrame(cuadro);
+  }, [menuAbierto]);
 
   if (!usuario) {
     return (
@@ -174,16 +191,17 @@ export default function App() {
     .filter(([r], i, a) => a.findIndex(([x]) => x === r) === i);
   const nombreCorto = usuario.nombre.split(' ')[0];
   const enlace = ([ruta, etiqueta]) => (
-    <NavLink key={ruta} to={ruta} onClick={() => setMenuAbierto(false)} className={({ isActive }) => (isActive ? 'activo' : '')}>
+    <NavLink key={ruta} to={ruta} onClick={() => { if (menuAbierto) cerrarMenu(); }} className={({ isActive }) => (isActive ? 'activo' : '')}>
       <Icono nombre={ICONOS[ruta]} />
       {etiqueta}
     </NavLink>
   );
 
   return (
-    <div className={`shell ${agenteAbierto ? 'con-agente' : ''} ${menuAbierto ? 'menu-abierto' : ''}`}>
-      <aside className="lateral" aria-label="Menú">
-        <NavLink to={rutas[0][0]} className="lateral-logo" onClick={() => setMenuAbierto(false)}>
+    <div className={`shell ${agenteAbierto ? 'con-agente' : ''} ${menuAbierto ? 'menu-abierto' : ''}`}
+      onKeyDown={(e) => { if (menuAbierto && e.key === 'Escape') cerrarMenu(); }}>
+      <aside ref={lateral} id="menu-principal" className="lateral" aria-label="Menú">
+        <NavLink to={rutas[0][0]} className="lateral-logo" onClick={() => { if (menuAbierto) cerrarMenu(); }}>
           <img src="/logo-postllave.png" alt="PostLlave" width="150" height="62" />
         </NavLink>
         <nav>
@@ -201,17 +219,17 @@ export default function App() {
         </nav>
         <div className="lateral-pie">{enlace(COMO)}</div>
       </aside>
-      <button className="velo" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} />
+      <button className="velo" aria-label="Cerrar menú" onClick={cerrarMenu} />
 
       <header className="barra-superior">
-        <button className="boton secundario solo-movil" onClick={() => setMenuAbierto(true)}>Menú</button>
+        <button ref={botonMenu} className="boton secundario solo-movil" aria-expanded={menuAbierto} aria-controls="menu-principal" onClick={() => setMenuAbierto(true)}>Menú</button>
         <div className="saludo">
           <strong>Hola, {nombreCorto}</strong>
           <span className="sutil">{rol.etiqueta}</span>
         </div>
         <div className="barra-acciones">
           {!agenteAbierto && (
-            <button className="boton boton-asistente" onClick={() => setAgenteAbierto(true)}>
+            <button className="boton boton-asistente" aria-label="Preguntar al asistente" onClick={() => mostrarChat(true)}>
               <img src="/llavi-cara.png" alt="" width="24" height="24" />
               Preguntar al asistente
             </button>
@@ -230,7 +248,7 @@ export default function App() {
         </Routes>
       </main>
 
-      {agenteAbierto && <AgentePanel usuario={usuario} onCerrar={() => setAgenteAbierto(false)} />}
+      {agenteAbierto && <AgentePanel usuario={usuario} onCerrar={() => mostrarChat(false)} />}
     </div>
   );
 }

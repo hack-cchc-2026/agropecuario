@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { api, subirFoto } from '../../api/client.js';
-import { config } from '../../config.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { Pagina, Tarjeta } from '../../components/ui.jsx';
 
@@ -42,14 +41,33 @@ function detectarRiesgos(texto) {
 }
 
 export default function Reportar() {
+  const { key } = useLocation();
+  const [navegacion, setNavegacion] = useState(key);
+  const [formulario, setFormulario] = useState(0);
+  const [reciboVisible, setReciboVisible] = useState(false);
+  if (navegacion !== key) {
+    setNavegacion(key);
+    if (reciboVisible) {
+      setFormulario(formulario + 1);
+      setReciboVisible(false);
+    }
+  }
+  return <FormularioReclamo key={formulario} alGuardar={() => setReciboVisible(true)} />;
+}
+
+function FormularioReclamo({ alGuardar }) {
   const { usuario } = useAuth();
-  const navegar = useNavigate();
   const [descripcion, setDescripcion] = useState('');
   const [disponibilidad, setDisponibilidad] = useState('');
   const [foto, setFoto] = useState(null);
   const [vistaPrevia, setVistaPrevia] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
+  const [guardado, setGuardado] = useState(null);
+  const [analisis, setAnalisis] = useState('');
+  const archivo = useRef(null);
+  const adjuntar = useRef(null);
+  const recibo = useRef(null);
 
   const riesgos = useMemo(() => detectarRiesgos(descripcion), [descripcion]);
 
@@ -63,46 +81,62 @@ export default function Reportar() {
     return () => URL.revokeObjectURL(url);
   }, [foto]);
 
-  const [urgencia, setUrgencia] = useState(null);
+  useEffect(() => {
+    if (guardado) recibo.current?.focus();
+  }, [guardado]);
+
   const enviar = async (e) => {
     e.preventDefault();
     setEnviando(true);
     setError(null);
+    let fotoKey = null;
     try {
-      // Si la foto no se puede guardar, el reclamo igual se envía: lo importante es que llegue
-      let fotoKey = null;
-      if (foto) fotoKey = await subirFoto(foto).catch(() => null);
+      if (foto) fotoKey = await subirFoto(foto);
+    } catch {
+      setError('No pudimos adjuntar la foto. Reintenta o quítala para enviar el reclamo sin foto.');
+      setEnviando(false);
+      return;
+    }
+    try {
       const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId || undefined, descripcion, disponibilidad, fotoKey });
-      // El asistente decide en segundo plano; "Mis solicitudes" se actualiza sola.
-      // Si falla, la solicitud queda en la bandeja de postventa para revisión manual.
-      if (config.apiMode !== 'mock') api.analizar(sol.id).catch(() => {});
-      // Urgencia ("se rompió", "fuga", "sin agua"...): la API ya propuso el primer bloque libre
-      if (sol.urgencia) {
-        setUrgencia(sol.urgencia);
-        setEnviando(false);
-        return;
+      setGuardado(sol);
+      alGuardar();
+      setAnalisis('Llavi está revisando tu reclamo…');
+      try {
+        const resultado = await api.analizar(sol.id);
+        const decision = resultado?.decision ?? resultado;
+        setAnalisis(decision?.modelo === 'ninguno'
+          ? 'Llavi no pudo completar el análisis. El reclamo está guardado. Postventa lo revisará. No lo envíes de nuevo.'
+          : decision?.requiereAprobacion
+            ? 'Llavi dejó una recomendación. Postventa la revisará antes de decidir.'
+            : 'Terminó el análisis. Revisa el estado y el siguiente paso en Mis solicitudes.');
+      } catch {
+        setAnalisis('Llavi no pudo completar el análisis. El reclamo está guardado. Postventa lo revisará. No lo envíes de nuevo.');
       }
-      navegar('/mis-solicitudes');
     } catch (err) {
       setError(err.message);
+    } finally {
       setEnviando(false);
     }
   };
 
-  if (urgencia) {
+  if (guardado) {
+    const { urgencia, id } = guardado;
     return (
-      <Pagina titulo="Reclamo urgente registrado" subtitulo="Lo marcamos como prioridad. Postventa confirma la visita y te avisamos.">
+      <Pagina titulo={urgencia ? 'Reclamo urgente registrado' : 'Reclamo recibido'}>
         <Tarjeta className="urgencia-resultado">
-          <p><strong>{urgencia.mensaje}</strong></p>
-          {urgencia.visita && (
+          <p ref={recibo} tabIndex={-1}><strong>Recibimos el reclamo <span className="mono">{id}</span></strong></p>
+          <p role="status">{analisis}</p>
+          {urgencia && <p>{urgencia.mensaje}</p>}
+          {urgencia?.visita && (
             <p className="sutil">
               Visita propuesta: {urgencia.visita.fecha} a las {urgencia.visita.hora} · {urgencia.visita.maestro} ({urgencia.visita.especialidad}).
-              Te llamaremos para que confirmes marcando 1.
+              Revisa en Mis visitas quién debe confirmar.
             </p>
           )}
           <div className="acciones">
-            <button className="boton" onClick={() => navegar('/agendar')}>Ver mis visitas</button>
-            <button className="boton secundario" onClick={() => navegar('/mis-solicitudes')}>Mis solicitudes</button>
+            <Link className="boton" to={`/mis-solicitudes?solicitudId=${encodeURIComponent(guardado.id)}`}>Ver mi reclamo</Link>
+            {urgencia?.visita && <Link className="boton secundario" to="/agendar">Ver mis visitas</Link>}
           </div>
         </Tarjeta>
       </Pagina>
@@ -110,7 +144,7 @@ export default function Reportar() {
   }
 
   return (
-    <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El asistente revisa tu garantía y tus planos: si se resuelve con una mantención te explica cómo; si necesita un maestro, postventa te agenda según tu horario.">
+    <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El asistente revisa tu garantía y el manual del propietario: si se resuelve con una mantención te explica cómo; si necesita un maestro, postventa coordina la visita según tu disponibilidad.">
       <Tarjeta>
         <form noValidate className="formulario" onSubmit={enviar}>
           <label>
@@ -151,17 +185,31 @@ export default function Reportar() {
               </p>
             </div>
           )}
-          <label>
-            Foto (opcional)
-            <input type="file" accept="image/*" onChange={(e) => setFoto(e.target.files?.[0] || null)} />
-          </label>
+          <div>
+            <p>Foto (opcional)</p>
+            <input ref={archivo} hidden type="file" accept="image/*" aria-label="Foto del problema"
+              onChange={(e) => { if (e.target.files?.[0]) setFoto(e.target.files[0]); }} />
+            <div className="acciones">
+              <button ref={adjuntar} type="button" className="boton secundario" onClick={() => archivo.current.click()}>
+                {foto ? 'Cambiar foto' : 'Adjuntar foto'}
+              </button>
+              {foto && (
+                <button type="button" className="boton secundario" onClick={() => {
+                  archivo.current.value = '';
+                  setFoto(null);
+                  adjuntar.current.focus();
+                }}>Quitar foto</button>
+              )}
+            </div>
+            {foto && <p className="sutil" role="status">{foto.name}</p>}
+          </div>
           {vistaPrevia && <img className="vista-previa" src={vistaPrevia} alt="Vista previa de la foto" />}
           <label>
             ¿Cuándo pueden visitarte?
             <input placeholder="Ej.: lunes a viernes después de las 18:00" value={disponibilidad} onChange={(e) => setDisponibilidad(e.target.value)} />
           </label>
-          {error && <p className="error">{error}</p>}
-          <button className="boton" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar'}</button>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="boton" disabled={enviando}>{enviando ? 'Enviando…' : error ? 'Reintentar envío' : 'Enviar reclamo'}</button>
         </form>
       </Tarjeta>
     </Pagina>

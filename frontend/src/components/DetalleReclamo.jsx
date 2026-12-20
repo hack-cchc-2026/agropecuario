@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import {
   Categoria, Criticidad, GuiaManual, Insignia, Prioridad, Responsable, fechaCorta,
@@ -9,6 +9,8 @@ import {
 export default function DetalleReclamo({ id, onCerrar }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState('');
+  const dialogo = useRef(null);
+  const cerrar = useRef(null);
 
   useEffect(() => {
     setS(null);
@@ -17,10 +19,15 @@ export default function DetalleReclamo({ id, onCerrar }) {
   }, [id]);
 
   useEffect(() => {
-    const alTeclear = (e) => e.key === 'Escape' && onCerrar();
-    window.addEventListener('keydown', alTeclear);
-    return () => window.removeEventListener('keydown', alTeclear);
-  }, [onCerrar]);
+    const panel = dialogo.current;
+    const origen = document.activeElement;
+    panel.showModal();
+    cerrar.current.focus();
+    return () => {
+      panel.close();
+      if (origen?.isConnected) origen.focus();
+    };
+  }, []);
 
   const r = s?.resumen;
   const o = s?.orden;
@@ -29,17 +36,18 @@ export default function DetalleReclamo({ id, onCerrar }) {
   const guiaManual = s?.guiaManual || r?.guiaManual;
 
   return (
-    <div className="hoja-fondo" onClick={onCerrar}>
-      <aside className="hoja" role="dialog" aria-modal="true" aria-label={`Reclamo ${id}`} onClick={(e) => e.stopPropagation()}>
+    <dialog ref={dialogo} className="hoja-fondo" aria-label={`Reclamo ${id}`} onCancel={(e) => { e.preventDefault(); onCerrar(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
+      <aside className="hoja">
         <header className="hoja-cabecera">
           <div>
             <span className="mono sutil">{id}</span>
             <h2>{s ? s.viviendaCodigo : 'Cargando…'}</h2>
           </div>
-          <button className="agente-cerrar" onClick={onCerrar} aria-label="Cerrar">×</button>
+          <button ref={cerrar} className="agente-cerrar" onClick={onCerrar} aria-label="Cerrar">×</button>
         </header>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         {s && (
           <div className="hoja-cuerpo">
             <section>
@@ -76,7 +84,7 @@ export default function DetalleReclamo({ id, onCerrar }) {
                   {prioridad && <><dt>Prioridad</dt><dd><Prioridad valor={prioridad} /></dd></>}
                   <dt>Garantía</dt><dd>{r.cubierta ? `Cubierta hasta el ${fechaCorta(r.venceGarantia)}` : 'No cubierta'}</dd>
                   <dt>Responsable</dt><dd><Responsable valor={s.responsable} /></dd>
-                  {r.fechaPropuesta && <><dt>Visita propuesta</dt><dd>{fechaCorta(r.fechaPropuesta)}</dd></>}
+                  {r.fechaPropuesta && <><dt>Fecha orientativa</dt><dd>{fechaCorta(r.fechaPropuesta)} (no es una reserva)</dd></>}
                   <dt>Motivo</dt><dd>{r.motivo}</dd>
                   {r.cita && <><dt>Cita</dt><dd className="cita">Manual del propietario, pág. {r.cita.pagina}: «{r.cita.texto}»</dd></>}
                 </dl>
@@ -101,6 +109,6 @@ export default function DetalleReclamo({ id, onCerrar }) {
           </div>
         )}
       </aside>
-    </div>
+    </dialog>
   );
 }

@@ -6,8 +6,8 @@ const DESCRIPCION = {
   superadmin: 'Tú defines cómo trabajo: lo que escribas en mis instrucciones se suma a mis reglas.',
   admin: 'Pregúntame por los indicadores o por el manual. Tú decides quién tiene acceso.',
   trabajador: 'Pregúntame qué atender primero. Veo los reclamos, las visitas y las alertas que tú puedes ver.',
-  cliente: 'Hola, cuéntame qué falla en tu casa. Registro el reclamo, reviso tu garantía, te agendo una visita y te digo cómo van tus arriendos.',
-  arrendatario: 'Hola, cuéntame qué falla en la casa. Registro el reclamo y te agendo la visita. También te digo qué cuentas tienes pendientes.',
+  cliente: 'Hola, cuéntame qué falla en tu casa. Registro el reclamo, reviso tu garantía y te muestro tus visitas. Postventa coordina la hora.',
+  arrendatario: 'Hola, cuéntame qué falla en la casa. Registro el reclamo y te muestro tus visitas. Postventa coordina la hora.',
   maestro: 'Pregúntame por tus visitas del día o por el manual de la vivienda antes de llegar.',
 };
 
@@ -16,7 +16,7 @@ const SUGERENCIAS = {
   trabajador: ['¿Qué espera mi aprobación?', '¿Qué visitas urgentes hay?', '¿Cuántos cobros atrasados tenemos?'],
   superadmin: ['¿Qué espera aprobación?', '¿Qué alertas hay hoy?', '¿Qué dice el manual sobre ventanas?'],
   admin: ['¿Cómo van los indicadores?', '¿Qué dice el manual sobre hongos?'],
-  arrendatario: ['¿Qué cuentas tengo pendientes?', 'Se rompió la llave de la ducha', '¿Qué horas hay para una visita?'],
+  arrendatario: ['¿Qué cuentas tengo pendientes?', 'Se rompió la llave de la ducha', '¿Qué visitas tengo?'],
   maestro: ['¿Qué visitas tengo esta semana?', '¿Qué dice el manual sobre el calefont?'],
 };
 
@@ -30,8 +30,6 @@ const NOMBRE_HERRAMIENTA = {
   ver_alertas: 'alertas',
   ver_ordenes: 'órdenes',
   ver_kpis: 'indicadores',
-  ver_bloques: 'horas disponibles',
-  agendar_visita: 'agendó una visita',
   ver_visitas: 'visitas',
   ver_propiedades: 'propiedades',
   ver_cobros: 'cobros',
@@ -83,7 +81,6 @@ export default function AgentePanel({ usuario, onCerrar }) {
       <header className="agente-cabecera">
         <img className="agente-avatar" src="/llavi-cara.png" alt="" width="32" height="32" />
         <strong>Asistente</strong>
-        <span className="agente-estado"><span className="agente-punto" aria-hidden="true" />En línea</span>
         {mensajes.length > 0 && (
           <button className="agente-limpiar" onClick={() => setMensajes([])}>Nueva</button>
         )}

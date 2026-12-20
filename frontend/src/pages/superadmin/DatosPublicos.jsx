@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api/client.js';
+import { config } from '../../config.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Kpi, Pagina, Tarjeta } from '../../components/ui.jsx';
@@ -23,7 +24,7 @@ export default function DatosPublicos() {
     setEstado('Importando…');
     try {
       const r = await api.importarDatos();
-      setEstado(`Listo: ${Object.entries(r).map(([k, v]) => `${k} ${v.registros ?? v.error ?? ''}`).join(' · ')}`);
+      setEstado(config.apiMode === 'mock' ? 'Demo local: no se importaron datos externos.' : `Listo: ${Object.entries(r).map(([k, v]) => `${k} ${v.registros ?? v.error ?? ''}`).join(' · ')}`);
       recargar();
     } catch (e) {
       setEstado(e.message);
@@ -33,7 +34,7 @@ export default function DatosPublicos() {
   return (
     <Pagina
       titulo="Datos públicos"
-      subtitulo="Feriados, UF y permisos de edificación reales. Las personas de la demostración son ficticias; no se guardan nombres de los permisos."
+      subtitulo={config.apiMode === 'mock' ? 'Demo local sin conexión a fuentes externas: UF ficticia y sin feriados ni permisos importados.' : 'Feriados, UF y permisos de edificación reales. Las personas de la demostración son ficticias; no se guardan nombres de los permisos.'}
       acciones={usuario.rol === 'superadmin' && <button className="boton" onClick={importar}>Volver a importar</button>}
     >
       {estado && <p className="sutil" role="status">{estado}</p>}
@@ -41,7 +42,7 @@ export default function DatosPublicos() {
         {datos && (
           <>
             <div className="kpis">
-              <Kpi etiqueta="UF hoy" valor={pesos(datos.uf?.valor)} nota={datos.uf?.fecha} />
+              <Kpi etiqueta={datos.uf?.simulada ? 'UF de ejemplo (no vigente)' : 'UF hoy'} valor={pesos(datos.uf?.valor)} nota={datos.uf?.fecha} />
               <Kpi etiqueta="Viviendas desde permisos" valor={datos.propiedadesPublicas?.total ?? '—'} />
               <Kpi etiqueta="Mercado Público" valor={datos.mercadoPublico} nota="requiere ticket gratuito" />
             </div>

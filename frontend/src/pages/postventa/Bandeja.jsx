@@ -19,6 +19,7 @@ export default function Bandeja() {
   const [filtro, setFiltro] = useState('pendiente');
   const [criticidad, setCriticidad] = useState('');
   const [prioridad, setPrioridad] = useState('');
+  const [mensaje, setMensaje] = useState('');
   const { datos, error, cargando, recargar } = useCarga(
     () => api.decisiones({ estado: filtro, criticidad, prioridad }),
     [filtro, criticidad, prioridad],
@@ -35,7 +36,7 @@ export default function Bandeja() {
       titulo="Por revisar"
       subtitulo="Cada caso trae qué tan grave es, por qué el asistente lo decidió así y la parte del manual que lo respalda. Aprueba, corrige o rechaza."
       acciones={FILTROS.map(([v, t]) => (
-        <button key={t} className={`boton ${filtro === v ? '' : 'secundario'}`} onClick={() => setFiltro(v)}>
+        <button key={t} className={`boton ${filtro === v ? '' : 'secundario'}`} aria-pressed={filtro === v} onClick={() => setFiltro(v)}>
           {t}
         </button>
       ))}
@@ -54,25 +55,41 @@ export default function Bandeja() {
         )}
       </div>
 
-      <Estado cargando={cargando} error={error} vacio={ordenadas.length === 0 && 'No hay decisiones en esta vista.'}>
+      <div role="status">{mensaje && <p className="ok-texto">{mensaje}</p>}</div>
+      <Estado cargando={cargando} error={error} reintentar={recargar} vacio={ordenadas.length === 0 && 'No hay decisiones en esta vista.'}>
         <div className="pila">
-          {ordenadas.map((d) => <TarjetaDecision key={d.id} d={d} alCambiar={recargar} />)}
+          {ordenadas.map((d) => <TarjetaDecision key={d.id} d={d} alCambiar={recargar} alConfirmar={setMensaje} />)}
         </div>
       </Estado>
     </Pagina>
   );
 }
 
-function TarjetaDecision({ d, alCambiar }) {
+function TarjetaDecision({ d, alCambiar, alConfirmar }) {
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({ categoria: d.categoria, cubierta: d.cubierta, responsable: d.responsable, motivo: '' });
 
-  const ejecutar = async (fn) => {
+  const ejecutar = async (fn, accion) => {
     setOcupado(true);
+    setError('');
+    alConfirmar('');
     try {
-      await fn();
+      const resultado = await fn();
+      const siguiente = accion === 'descartar' ? 'Postventa gestionará el reclamo manualmente.'
+        : resultado.cubierta ? 'Postventa puede coordinar la visita desde Agenda.' : 'Se registró la decisión de cobertura.';
+      if (accion === 'corregir') {
+        const motivo = resultado.motivo.replace(/^Corregido por postventa: /, '');
+        alConfirmar(<>Corrección guardada · reclamo #{resultado.solicitudId}: responsable <Responsable valor={resultado.responsable} /> · motivo «{motivo}». {siguiente}</>);
+      } else {
+        const cambio = accion === 'aprobar' ? 'Decisión aprobada' : 'Propuesta descartada';
+        alConfirmar(`${cambio} · reclamo ${d.solicitudId}. ${siguiente}`);
+      }
+      setCorrigiendo(false);
       await alCambiar();
+    } catch (e) {
+      setError(e.message);
     } finally {
       setOcupado(false);
     }
@@ -84,10 +101,23 @@ function TarjetaDecision({ d, alCambiar }) {
         <div>
           <strong>{d.viviendaCodigo}</strong> <Insignia valor={d.estado} />
           <Criticidad valor={d.criticidad} /> <Prioridad valor={d.prioridad} />
+          <p className="mono sutil">Reclamo {d.solicitudId}</p>
           <p>{d.descripcionSolicitud}</p>
         </div>
-        <Confianza valor={d.confianza} />
       </header>
+
+      {d.estado === 'pendiente' && (
+        <p className="aviso-aprobacion">Por qué requiere revisión: {d.motivosAprobacion?.join(' · ') || 'Postventa debe validar el caso.'}</p>
+      )}
+      <p className="motivo"><strong>{['corregida', 'aprobada'].includes(d.estado) ? 'Decisión de postventa:' : 'Recomendación de Llavi:'}</strong> {d.motivo}</p>
+      {d.cita ? (
+        <blockquote>
+          “{d.cita.texto}” <span className="sutil">— {d.cita.documento}, pág. {d.cita.pagina}</span>
+        </blockquote>
+      ) : <p className="sutil">No hay una cita del manual para esta decisión.</p>}
+      {Number.isFinite(d.confianza) && d.modelo !== 'ninguno' && (
+        <p className="decision-confianza sutil">Confianza estimada <Confianza valor={d.confianza} /></p>
+      )}
 
       <dl className="datos">
         <dt>Categoría</dt><dd><Categoria valor={d.categoria} /></dd>
@@ -96,37 +126,31 @@ function TarjetaDecision({ d, alCambiar }) {
         <dt>¿Va un maestro?</dt>
         <dd>{d.requiereVisita === false ? 'No: el asistente le explicó al propietario qué hacer (visita ahorrada)' : 'Sí, postventa agenda la visita'}</dd>
         <dt>Responsable</dt><dd><Responsable valor={d.responsable} /></dd>
-        <dt>Visita propuesta</dt><dd>{fechaCorta(d.fechaPropuesta)}</dd>
+        <dt>Fecha orientativa</dt><dd>{fechaCorta(d.fechaPropuesta)}</dd>
       </dl>
 
-      <p className="motivo">{d.motivo}</p>
-      <GuiaManual guia={d.guiaManual} criticidad={d.criticidad} titulo="Respuesta que recibe el propietario" />
-      {d.cita && (
-        <blockquote>
-          “{d.cita.texto}” <span className="sutil">— {d.cita.documento}, pág. {d.cita.pagina}</span>
-        </blockquote>
-      )}
-      {d.motivosAprobacion?.length > 0 && (
-        <p className="aviso-aprobacion">Requiere aprobación: {d.motivosAprobacion.join(' · ')}</p>
-      )}
-      <p className="sutil">Modelo: {d.modelo}</p>
+      {error && <p className="error" role="alert">{error}</p>}
 
       {d.estado === 'pendiente' && !corrigiendo && (
         <div className="acciones">
-          <button className="boton" disabled={ocupado} onClick={() => ejecutar(() => api.aprobar(d.id))}>Aprobar</button>
+          <button className="boton" disabled={ocupado} onClick={() => ejecutar(() => api.aprobar(d.id), 'aprobar')}>Aprobar</button>
           <button className="boton secundario" disabled={ocupado} onClick={() => setCorrigiendo(true)}>Corregir</button>
-          <button className="boton peligro" disabled={ocupado} onClick={() => ejecutar(() => api.rechazar(d.id, 'Revisión manual'))}>
+          <button className="boton peligro" disabled={ocupado} onClick={() => ejecutar(() => api.rechazar(d.id, 'Revisión manual'), 'descartar')}>
             Descartar
           </button>
         </div>
       )}
 
       {corrigiendo && (
-        <form noValidate
+        <form
           className="formulario"
           onSubmit={(e) => {
             e.preventDefault();
-            ejecutar(() => api.corregir(d.id, form));
+            if (!form.motivo.trim()) {
+              setError('Escribe el motivo de la corrección.');
+              return;
+            }
+            ejecutar(() => api.corregir(d.id, form), 'corregir');
           }}
         >
           <label>
@@ -153,6 +177,11 @@ function TarjetaDecision({ d, alCambiar }) {
           </div>
         </form>
       )}
+      <details className="decision-detalles">
+        <summary>Guía al propietario y datos del análisis</summary>
+        <GuiaManual guia={d.guiaManual} criticidad={d.criticidad} titulo="Respuesta que recibe el propietario" />
+        <p className="sutil">Modelo: {d.modelo === 'ninguno' ? 'No disponible' : d.modelo}</p>
+      </details>
     </article>
   );
 }

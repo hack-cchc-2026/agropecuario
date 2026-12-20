@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api/client.js';
+import { config } from '../../config.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, TEXTO_COBRO, TIPO_COBRO, TONO_COBRO, periodo, pesos } from '../../lib/formato.js';
@@ -25,11 +26,11 @@ export default function Cobranza() {
   return (
     <Pagina
       titulo="Arriendos y cobros"
-      subtitulo="Los recordatorios salen solos 3 días antes del vencimiento y cuando un cobro se atrasa (correo y WhatsApp al arrendatario)."
+      subtitulo={config.apiMode === 'mock' ? 'Demo local: cobros y recordatorios simulados. No se envían correos ni WhatsApp y la UF es ficticia.' : 'Los recordatorios salen solos 3 días antes del vencimiento y cuando un cobro se atrasa (correo y WhatsApp al arrendatario).'}
       acciones={
         <>
           <button className="boton secundario" onClick={() => correr(api.generarMes, (r) => `Cobros del mes generados: ${r.creados}`)}>Generar cobros del mes</button>
-          <button className="boton" onClick={() => correr(api.recordatorios, (r) => `Recordatorios enviados: ${r.enviados}`)}>Enviar recordatorios ahora</button>
+          <button className="boton" onClick={() => correr(api.recordatorios, (r) => config.apiMode === 'mock' ? `Recordatorios simulados: ${r.simulados}. No se enviaron avisos.` : `Recordatorios enviados: ${r.enviados}`)}>{config.apiMode === 'mock' ? 'Simular recordatorios' : 'Enviar recordatorios ahora'}</button>
         </>
       }
     >

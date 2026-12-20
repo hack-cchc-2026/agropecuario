@@ -14,15 +14,19 @@ export default function Notificaciones() {
 
   return (
     <Pagina
-      titulo="Mensajes enviados"
-      subtitulo="Confirmaciones de visita, recordatorios de pago y respaldos de solicitud resuelta. Los teléfonos se muestran enmascarados."
+      titulo="Registro de mensajes"
+      subtitulo="Confirmaciones de visita, recordatorios de pago y respaldos de atención. Los teléfonos se muestran enmascarados."
       acciones={<button className="boton secundario" onClick={recargar}>Actualizar</button>}
     >
       {avisos.datos && (
         <div className="kpis">
-          {Object.entries(CANAL).map(([k, t]) => (
-            <Kpi key={k} etiqueta={t} valor={avisos.datos[k] || '—'} nota={avisos.datos[k] === 'simulado' ? 'sin credenciales: queda registrado' : 'envío real'} />
-          ))}
+          {Object.entries(CANAL).map(([k, t]) => {
+            const estado = avisos.datos[k];
+            const simulado = ['simulado', 'simulada'].includes(estado);
+            const nota = simulado ? 'solo simulación; no se envía'
+              : ['twilio', 'resend'].includes(estado) ? 'proveedor configurado' : 'canal no disponible';
+            return <Kpi key={k} etiqueta={t} valor={estado || 'No disponible'} nota={nota} />;
+          })}
         </div>
       )}
       <Tarjeta>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
 import { ROLES } from '../../config.js';
+import { config } from '../../config.js';
 import { ROLES_ASIGNABLES } from '../../api/usuarios-demo.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { reiniciarMock } from '../../api/mock.js';
@@ -44,7 +45,7 @@ export default function Usuarios() {
   return (
     <Pagina
       titulo="Personas y accesos"
-      subtitulo="Tú entregas los accesos: agrega a cada persona con su vivienda y le llega un correo de PostLlave para crear su contraseña."
+      subtitulo={config.apiMode === 'mock' ? 'Demo local: personas y accesos guardados en este navegador. Todas las cuentas activas usan la clave pública postllave; no se guardan contraseñas ni se envían invitaciones.' : 'Tú entregas los accesos: agrega a cada persona con su vivienda y le llega un correo de PostLlave para crear su contraseña.'}
       acciones={(
         <>
           <button
@@ -65,7 +66,7 @@ export default function Usuarios() {
           opciones={opciones.filter((r) => r !== 'superadmin')}
           maestrosActivos={maestrosActivos}
           viviendas={viviendas}
-          onCrear={(datos) => hacer(() => api.crearUsuario(datos), datos.clave
+          onCrear={(datos) => hacer(() => api.crearUsuario(datos), config.apiMode === 'mock' ? `${datos.nombre} puede entrar en este navegador con su correo y la clave pública postllave` : datos.clave
             ? `${datos.nombre} ya puede entrar con su correo`
             : `Listo. Le enviamos a ${datos.email} el correo para crear su contraseña`).then((ok) => ok && setCreando(false))}
         />
@@ -81,7 +82,7 @@ export default function Usuarios() {
                     <EditarPersona
                       persona={u}
                       viviendas={viviendas}
-                      onInvitar={() => hacer(() => api.editarUsuario(u.id, { invitar: true }), `Le reenviamos a ${u.nombre} el correo para crear su contraseña`)}
+                      onInvitar={() => hacer(() => api.editarUsuario(u.id, { invitar: true }), config.apiMode === 'mock' ? 'Invitación simulada; no se envió correo.' : `Le reenviamos a ${u.nombre} el correo para crear su contraseña`)}
                       onCancelar={() => setEditando(null)}
                       onGuardar={(cambios) => hacer(() => api.editarUsuario(u.id, cambios), `Datos de ${cambios.nombre || u.nombre} guardados`)
                         .then((ok) => ok && setEditando(null))}

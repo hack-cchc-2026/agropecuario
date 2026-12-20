@@ -23,7 +23,7 @@ export const TEXTO_COBRO = { pagado: 'pagado', pendiente: 'pendiente', atrasado:
 export const TONO_VISITA = { propuesta: 'aviso', agendada: 'info', realizada: 'ok', cancelada: 'neutro' };
 
 export function Etiqueta({ tono = 'neutro', children }) {
-  return createElement('span', { className: `insignia ${tono}` }, children);
+  return createElement('span', { className: `insignia insignia-${tono}` }, children);
 }
 
 // "2026-12" → "diciembre 2026"

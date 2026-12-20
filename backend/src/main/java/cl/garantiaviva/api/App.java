@@ -734,11 +734,19 @@ public final class App {
         throw new Falla(403, "Tu rol no tiene acceso a órdenes");
     }
 
+    private static final String VISITA_INICIADA = "(select v.fecha + v.hora from visitas v where v.solicitud_id = o.solicitud_id"
+            + " and v.estado in ('agendada', 'realizada') and v.fecha = o.fecha_visita"
+            + " order by case when v.estado = 'agendada' then 0 else 1 end, v.creada_en desc, v.id desc limit 1) <= ?::timestamp";
+
     private void ordenes(Context ctx) {
         String resp = filtroResponsable(usuario(ctx));
         String estado = ctx.queryParam("estado");
-        List<Map<String, Object>> l = db.lista(SQL_ORDEN + " where (?::text is null or o.responsable = ?) and (?::text is null or o.estado = ?)"
-                + " order by o.fecha_propuesta", resp, resp, estado, estado);
+        boolean paraCierre = "true".equals(ctx.queryParam("paraCierre"));
+        String sql = SQL_ORDEN + " where (?::text is null or o.responsable = ?) and (?::text is null or o.estado = ?)";
+        String ordenar = " order by o.fecha_propuesta";
+        List<Map<String, Object>> l = paraCierre
+                ? db.lista(sql + " and " + VISITA_INICIADA + ordenar, resp, resp, estado, estado, Calendario.ahora().toString())
+                : db.lista(sql + ordenar, resp, resp, estado, estado);
         l.forEach(this::conFoto);
         ctx.json(l);
     }
@@ -751,12 +759,16 @@ public final class App {
         Map<String, Object> d = decisionId == null ? null : db.uno("select categoria, motivo, fecha_propuesta from decisiones where id = ?", decisionId);
         String fecha = fechaPropuesta != null ? fechaPropuesta
                 : d != null && d.get("fechaPropuesta") != null ? (String) d.get("fechaPropuesta") : LocalDate.now().plusDays(3).toString();
+        Map<String, Object> visita = db.uno("select fecha from visitas where solicitud_id = ? and estado in ('agendada','realizada')"
+                + " order by case when estado = 'agendada' then 0 else 1 end, creada_en desc, id desc limit 1", solicitudId);
+        String estado = visita == null ? "asignada" : "agendada";
         Map<String, Object> o = db.uno("insert into ordenes (solicitud_id, decision_id, vivienda_codigo, descripcion, categoria, diagnostico,"
-                        + " responsable, fecha_propuesta) values (?, ?, ?, ?, ?, ?, ?, ?::date) returning id",
+                        + " responsable, fecha_propuesta, estado, fecha_visita) values (?, ?, ?, ?, ?, ?, ?, ?::date, ?, ?::date) returning id",
                 solicitudId, decisionId, s.get("codigo"), s.get("descripcion"),
-                d == null ? null : d.get("categoria"), d == null ? null : d.get("motivo"), responsable, fecha);
+                d == null ? null : d.get("categoria"), d == null ? null : d.get("motivo"), responsable, fecha,
+                estado, visita == null ? null : visita.get("fecha"));
         String id = (String) o.get("id");
-        db.ejecutar("update solicitudes set estado = 'asignada', orden_id = ? where id = ?", id, solicitudId);
+        db.ejecutar("update solicitudes set estado = ?, orden_id = ? where id = ?", estado, id, solicitudId);
         return id;
     }
 
@@ -767,10 +779,18 @@ public final class App {
         String estado = texto(b, "estado", false);
         if (estado != null && !ESTADOS_ORDEN.contains(estado)) throw new Falla(400, "Estado inválido");
         String fotoCierre = texto(b, "fotoCierreKey", false);
+        if ("cerrada".equals(estado) && fotoCierre == null) throw new Falla(400, "Adjunta una foto del trabajo terminado", List.of("fotoCierreKey"));
         if (fotoCierre != null && !fotoCierre.startsWith("solicitudes/")) throw new Falla(400, "fotoCierreKey inválida");
         db.tx(() -> {
+            // Igual que crearOrden y Agenda: solicitud antes de orden, para evitar ciclos.
+            db.uno("select s.id from solicitudes s join ordenes o on o.solicitud_id = s.id"
+                    + " where o.id = ? and (?::text is null or o.responsable = ?) for update of s", id, resp, resp);
             Map<String, Object> o = db.uno("select id, solicitud_id, responsable from ordenes where id = ? for update", id);
             if (o == null || (resp != null && !resp.equals(o.get("responsable")))) throw new Falla(404, "Orden no encontrada");
+            if ("cerrada".equals(estado) && db.uno("select id from ordenes o where id = ? and o.estado = 'agendada' and " + VISITA_INICIADA,
+                    id, Calendario.ahora().toString()) == null) {
+                throw new Falla(409, "Solo se cierran órdenes cuya visita agendada ya empezó");
+            }
             db.ejecutar("update ordenes set estado = coalesce(?, estado), fecha_visita = coalesce(?::date, fecha_visita),"
                             + " foto_cierre_key = coalesce(?, foto_cierre_key), observaciones = coalesce(?, observaciones),"
                             + " cerrada_en = case when ? = 'cerrada' then now() else cerrada_en end where id = ?",

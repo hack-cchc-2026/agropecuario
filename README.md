@@ -1,8 +1,10 @@
 # PostLlave
 
-Agente de postventa y mantenimiento predictivo para inmobiliarias. Equipo **Agropecuario**, Hack 2026 CChC (18 al 20 de diciembre de 2026), Track 03 *Agentes para la cadena de valor*.
+PostLlave es un agente de postventa y mantenimiento predictivo que conecta a propietarios, inmobiliarias y maestros. Sigue cada reclamo desde el reporte hasta la visita, con un ID compartido y una persona responsable en cada paso.
 
-**Demo:** https://garantia-viva.vercel.app · **Ficha:** [docs/ficha.md](docs/ficha.md) · **Guion de demo:** [docs/demo.md](docs/demo.md)
+Equipo **Agropecuario** · Hack CChC 2026 (18 al 20 de diciembre de 2026) · **Track 3 — Agentes para la cadena de valor**.
+
+**Demo pública:** https://garantia-viva.vercel.app · **Ficha:** [docs/ficha.md](docs/ficha.md) · **Guion de demo (6:15):** [docs/guion-demo.md](docs/guion-demo.md)
 
 ## El problema
 
@@ -10,11 +12,11 @@ Después de entregar una vivienda, la inmobiliaria responde por ella durante añ
 
 ## Qué hace
 
-1. **El propietario reporta** desde la app o conversando con el agente: describe la falla y adjunta una foto.
+1. **El propietario reporta** desde la app o conversando con el agente. En el formulario puede adjuntar una foto de la falla.
 2. **El agente clasifica en segundos.** El modelo (Google Gemini) lee el reclamo, la foto, el manual del propietario y las correcciones recientes de postventa, y propone categoría, responsable, costo y una cita textual del manual. Las reglas con consecuencia legal o de costo (plazos de garantía, cobertura, quién paga, cuándo decide una persona) se calculan en código.
-3. **Postventa solo revisa lo que importa.** Los casos simples salen con orden de trabajo y visita propuesta sin que nadie los toque. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación en la bandeja, con el motivo explicado. Cada corrección humana entra como ejemplo en las decisiones siguientes.
+3. **Postventa solo revisa lo que importa.** Los casos simples pueden generar una orden de trabajo automáticamente, sin reservar una hora. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación en **Por revisar**, con el motivo explicado. Cada corrección humana entra como ejemplo en las decisiones siguientes.
 4. **Mantenimiento predictivo.** La revisión de mantenimiento (`POST /api/agente/revision`) cruza sensores (humedad, consumo de agua), garantías por vencer y mantenciones de equipos, y genera alertas antes de que aparezca el daño. No llama al modelo: es determinista. Corre sola todos los días a las 8:00 de Chile (Vercel Schedules).
-5. **Urgencias y agenda de maestros.** Una regla en código marca como urgente lo que no puede esperar ("se rompió", "fuga", "sin luz"), aunque el modelo esté caído. El agente propone la visita en el primer bloque libre de los 3 maestros (lunes a viernes, sin feriados) y el trabajador la confirma. El cliente confirma por llamada o WhatsApp (Twilio) y recibe el respaldo por correo (Resend). Sin credenciales, los avisos quedan registrados como simulados.
+5. **Urgencias y agenda de maestros.** Una regla en código puede marcar urgencias aunque el modelo no responda. En el modo con API, la agenda puede sugerir el primer bloque libre para una urgencia; postventa coordina las visitas y el cliente puede responder desde **Mis visitas**. Sin credenciales de los proveedores, los avisos de la API quedan registrados como simulados.
 6. **Finanzas.** Cada reclamo queda con quién paga y la regla que lo decidió, su costo real, el estado del gasto y un expediente con la evidencia listo para pagar o repetir el costo contra la constructora o el subcontratista.
 7. **Propiedades en arriendo.** El propietario ve a sus arrendatarios y el estado del arriendo (en UF del día) y de las cuentas de luz, agua, gas y gastos comunes. El arrendatario paga con Mercado Pago (o una pasarela de prueba sin credenciales) y también puede reportar fallas.
 8. **Métricas y mapa.** Indicadores por rol (reclamos abiertos y urgentes, decisiones automáticas, tiempo de cierre, ocupación de maestros, cobros atrasados) y un mapa 3D de los edificios con la criticidad de cada unidad.
@@ -38,8 +40,8 @@ flowchart LR
 
 | Rol | Ve |
 |---|---|
-| **Cliente** (propietario) | Sus solicitudes, reportar un problema, agendar visita, su vivienda y garantías, calendario de mantención, manual, sus propiedades en arriendo, métricas y chat con el agente |
-| **Arrendatario** | Sus cobros y pagos, reportar una falla, agendar visita y chat con el agente |
+| **Cliente** (propietario) | Sus solicitudes, reportar un problema, consultar y responder a sus visitas, su vivienda y garantías, calendario de mantención, manual, sus propiedades en arriendo, métricas y chat con el agente |
+| **Arrendatario** | Sus cobros y pagos, reportar una falla, consultar y responder a sus visitas y chat con el agente |
 | **Maestro** | Su agenda de visitas |
 | **Trabajador** (postventa) | Reclamos con filtros y evidencia, bandeja del agente, mapa de incidencias, viviendas, garantías, mantenimiento predictivo, agenda de maestros, órdenes, cierre con evidencia, desempeño, proveedores, cobranza, avisos enviados, métricas y finanzas |
 | **Admin** | Gestión de usuarios y roles |
@@ -64,15 +66,47 @@ Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json
 - **Clasificación de una llamada, chat con herramientas.** Para clasificar, el contexto es siempre el mismo, así que se trae antes: costo y latencia predecibles, sin ciclos. El chat sí es un agente con herramientas (`RubyLLM::Tool`), porque la pregunta es abierta.
 - **El agente actúa con los permisos de quien conversa.** La API reenvía el JWT del usuario y las herramientas llaman a la API con ese token. Un cliente no puede ver la vivienda de otro aunque el modelo lo intente.
 - **Humano en el ciclo, y aprende de él.** Las correcciones de postventa entran al prompt como ejemplos.
-- **Si el modelo falla, nada se pierde.** Un rechazo o un error deja la solicitud en la bandeja para revisión manual. Si se usa Claude, además se activa el fallback del lado de Anthropic (`server-side-fallback-2026-07-01`).
+- **Si el modelo falla, el reclamo se conserva.** Postventa lo encuentra en **Por revisar** si el agente alcanzó a guardar una decisión de revisión manual, o en **Reclamos** si la API no pudo contactar al agente. El propietario no necesita enviarlo de nuevo. Si se usa Claude, también se puede configurar el fallback del lado de Anthropic.
 - **Secretos solo del lado del servidor.** La clave del modelo, la del rol de servicio de Supabase, el secreto JWT y la contraseña de la base viven en variables cifradas de Vercel. La API entra a Postgres con un rol propio con permisos mínimos (no el de servicio) y sirve las fotos con URLs firmadas de 1 hora. El agente solo acepta llamadas con `X-Agent-Token`.
 - **Límites del agente en código.** Los temas ajenos a la inmobiliaria (salud, programación, política) se bloquean antes de llamar al modelo. Lo simple va a un modelo barato (`gemini-3.5-flash-lite`) y lo complejo o urgente a uno más capaz (`gemini-3.5-flash`), con vuelta al barato si falla o no responde en 35 segundos, sin repetir un reclamo ya registrado ([agent/lib/agro/limites.rb](agent/lib/agro/limites.rb)).
-- **El agente también actúa sin que nadie lo llame.** Dos tareas programadas en [vercel.json](vercel.json) (Vercel Schedules) llaman a `POST /api/tareas/{tarea}`, protegido con `CRON_SECRET`: la diaria (8:00 de Chile) actualiza feriados y UF, genera los cobros del mes, envía recordatorios y corre la revisión de mantenimiento; la de visitas (cada hora hábil) cierra las visitas terminadas y manda el respaldo. Cada paso es idempotente y un fallo no detiene a los demás.
+- **El agente también actúa sin que nadie lo llame.** Dos tareas programadas en [vercel.json](vercel.json) (Vercel Schedules) llaman a `POST /api/tareas/{tarea}`, protegido con `CRON_SECRET`: la diaria actualiza feriados y UF, genera los cobros del mes, envía recordatorios y corre la revisión de mantenimiento; la de visitas libera las propuestas vencidas y ofrece el siguiente bloque disponible. Las visitas realizadas se cierran manualmente.
 - **Una sola plataforma de despliegue.** Partimos con Terraform sobre AWS (S3, CloudFront, Cognito, EventBridge). Para el plazo de la hackathon lo descartamos y movimos todo a Vercel + Supabase: un despliegue atómico de los tres servicios, previews por rama y sin infraestructura que mantener. El código de AWS se eliminó del repositorio.
 
-## Correr en local
+## Demo local en modo simulado
 
-Requisitos: Docker y Node 20.
+Desde la raíz del repositorio, con **Node.js 22.12 o posterior**:
+
+```bash
+cd frontend
+npm ci
+VITE_API_MODE=mock npm run dev
+```
+
+Abre `http://localhost:5173/entrar` (o la URL que imprima Vite). No necesitas Docker, Supabase ni claves de proveedores. La demo usa datos ficticios guardados en el navegador: simula la clasificación y la agenda, no consulta a un modelo real ni envía notificaciones. Para cambiar de rol sin perder los reclamos, sal y vuelve a entrar en el mismo navegador y URL.
+
+| Rol | Cuenta ficticia del modo simulado |
+|---|---|
+| Propietario | `cliente@demo.cl` |
+| Arrendatario | `arrendatario@demo.cl` |
+| Postventa | `trabajador@demo.cl` |
+| Maestro | `maestro-1@demo.cl` |
+| Administración | `admin@demo.cl` |
+| Responsable del asistente (superadmin) | `superadmin@demo.cl` |
+
+La contraseña de prueba del simulador es `postllave` para estas cuentas. No corresponde a ninguna cuenta real.
+
+### Recorrido: Orden creada → Visita propuesta → Visita confirmada
+
+1. Como **propietario**, usa **Reportar un problema** para enviar un goteo del lavamanos. Guarda el ID y abre **Ver mi reclamo** para ver **Orden creada**.
+2. Como **postventa**, busca el mismo ID en **Más herramientas → Órdenes de trabajo**, sigue el enlace a la agenda, elige un bloque del maestro y pulsa **Proponer visita**. En **Agenda de visitas**, usa **Confirmar bloque**.
+3. Como **propietario**, pulsa **Confirmo** en **Mis visitas**. Entra como **maestro** para ver **Visita confirmada** con el mismo ID y horario. Una orden con visita futura aparece en **Órdenes con fecha**; el cierre se habilita una vez que empieza la visita.
+
+El [guion de demo](docs/guion-demo.md) también muestra la corrección humana de un caso sensible y qué ocurre si el análisis falla.
+
+## Desarrollo local con la API
+
+Requisitos: Docker, Node.js 22.12 o posterior y un Postgres con las migraciones aplicadas. Usa valores locales para las variables de entorno; los `...` son marcadores.
+Si Docker en Linux no resuelve `host.docker.internal`, agrega `--add-host=host.docker.internal:host-gateway` a ambos comandos `docker run`.
 
 ```bash
 # 1. Base de datos: Postgres con las migraciones de supabase/migrations aplicadas en orden
@@ -84,15 +118,24 @@ docker run -p 8081:8080 -e DATABASE_URL=... -e DB_USER=... -e DB_PASSWORD=... -e
 docker build -t gv-agente agent
 docker run -p 8090:8090 -e AGENT_API_TOKEN=... -e AGRO_API_URL=http://host.docker.internal:8081 -e GEMINI_API_KEY=... gv-agente
 # 4. Frontend (http://localhost:5173)
-cd frontend && npm install
+cd frontend && npm ci
 VITE_API_MODE=http API_PROXY_TARGET=http://localhost:8081 npm run dev
 ```
 
-Sin backend, `VITE_API_MODE=mock npm run dev` levanta el frontend con datos en el navegador.
+## Pruebas y compilación
 
-Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (37 tests: reglas de garantía, procesador, límites de temas y urgencias, respaldo del modelo y permisos de las herramientas del chat).
+Ejecuta cada línea desde la raíz del repositorio. Los contenedores evitan tener que instalar Ruby 3.4 o Java 21 localmente:
 
-Tests de la API: `cd backend && docker run --rm -v "$PWD:/src" -w /src maven:3.9-eclipse-temurin-21 mvn -q test` (19 tests: urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions corre ambos y compila el frontend en cada PR.
+```bash
+# Frontend: instalar dependencias y compilar como en GitHub Actions
+(cd frontend && npm ci && VITE_API_MODE=http npm run build)
+# Agente: reglas, clasificación, recuperación y permisos de las herramientas del chat
+docker run --rm -v "$PWD/agent:/app" -w /app ruby:3.4 sh -c 'bundle install && bundle exec rake test'
+# API: pruebas y empaquetado con Java 21
+docker run --rm -v "$PWD/backend:/app" -w /app maven:3.9-eclipse-temurin-21 mvn -B verify
+```
+
+Los workflows en [`.github/workflows/`](.github/workflows/) definen estos checks para el repositorio.
 
 ## Variables de entorno (Vercel)
 

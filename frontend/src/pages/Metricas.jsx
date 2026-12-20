@@ -30,7 +30,7 @@ function Inmobiliaria({ k }) {
     <>
       <div className="kpis">
         <Kpi etiqueta="Reclamos abiertos" valor={n(r.abiertos)} nota={`${n(r.urgentesAbiertos)} urgentes`} />
-        <Kpi etiqueta="Resueltos sin intervención" valor={automatizacion == null ? '—' : `${automatizacion}%`} nota={`${n(d.pendientesRevision)} esperan revisión`} />
+        <Kpi etiqueta="Decisiones automáticas" valor={automatizacion == null ? '—' : `${automatizacion}%`} nota={`${n(d.pendientesRevision)} esperan revisión; no equivale a reparaciones terminadas`} />
         <Kpi etiqueta="Tiempo medio de cierre" valor={k.tiempoCierreDias?.promedio == null ? '—' : `${k.tiempoCierreDias.promedio} días`} />
         <Kpi etiqueta="Confianza media del asistente" valor={d.confianzaPromedio == null ? '—' : `${Math.round(d.confianzaPromedio * 100)}%`} />
       </div>

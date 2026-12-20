@@ -137,7 +137,7 @@ export default function ComoFunciona() {
               <tr key={p.id} className={mia?.id === p.id ? 'tu-fila' : ''}>
                 <td>
                   <strong>{p.nombre}</strong>
-                  {mia?.id === p.id && <span className="insignia info como-tu">Tú</span>}
+                  {mia?.id === p.id && <span className="insignia insignia-info como-tu">Tú</span>}
                 </td>
                 <td>{p.comparte}</td>
                 <td>{p.ve}</td>

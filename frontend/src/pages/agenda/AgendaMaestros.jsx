@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, TONO_VISITA, diaLargo } from '../../lib/formato.js';
+import { pasoVisita } from '../../lib/flujoReclamo.js';
 import { Disponibilidad } from '../maestro/MiAgenda.jsx';
 
 // Trabajador de postventa: agenda de los 3 maestros. Las urgencias que propone el asistente
@@ -11,19 +13,23 @@ import { Disponibilidad } from '../maestro/MiAgenda.jsx';
 const yaEmpezo = (v) => new Date(`${v.fecha}T${v.hora}`) <= new Date();
 
 export default function AgendaMaestros() {
-  const [filtro, setFiltro] = useState('activas');
+  const [params] = useSearchParams();
+  const solicitudId = params.get('solicitudId');
+  const [filtro, setFiltro] = useState(solicitudId ? 'todas' : 'activas');
   const { datos, error, cargando, recargar } = useCarga(() => api.visitas(), [], 20000);
   const maestros = useCarga(() => api.maestros(), []);
   const avisos = useCarga(() => api.estadoAvisos(), []);
   const [verMaestro, setVerMaestro] = useState('');
   const [fallo, setFallo] = useState(null);
+  const [mensaje, setMensaje] = useState(null);
   const [reasignando, setReasignando] = useState(null);
 
   const accion = async (fn, ok) => {
     setFallo(null);
+    setMensaje(null);
     try {
       await fn();
-      if (ok) setFallo(ok);
+      if (ok) setMensaje(ok);
       recargar();
     } catch (e) {
       setFallo(e.message);
@@ -31,11 +37,12 @@ export default function AgendaMaestros() {
   };
 
   const lista = (datos || []).filter((v) => {
+    if (solicitudId && v.solicitudId !== solicitudId) return false;
     if (filtro === 'activas') return ['propuesta', 'agendada'].includes(v.estado);
     if (filtro === 'historial') return ['realizada', 'cancelada'].includes(v.estado);
     return true;
   });
-  const propuestas = (datos || []).filter((v) => v.estado === 'propuesta');
+  const propuestas = lista.filter((v) => v.estado === 'propuesta' && v.urgente);
 
   return (
     <Pagina
@@ -44,7 +51,7 @@ export default function AgendaMaestros() {
     >
       {propuestas.length > 0 && (
         <Tarjeta titulo={`Urgencias por confirmar (${propuestas.length})`} className="alerta-critica">
-          <p className="sutil">El asistente propuso el primer bloque libre. Confirma, reasigna o cancela: tú decides.</p>
+          <p className="sutil">Hay bloques propuestos para reclamos urgentes. Confirma, reasigna o cancela: tú decides.</p>
         </Tarjeta>
       )}
       {avisos.datos && (
@@ -52,16 +59,18 @@ export default function AgendaMaestros() {
           Avisos: llamada {avisos.datos.llamada} · WhatsApp {avisos.datos.whatsapp} · correo {avisos.datos.email}
         </p>
       )}
-      {fallo && <p className={fallo.startsWith('Llamada') ? 'ok-texto' : 'error'}>{fallo}</p>}
+      {fallo && <p className="error" role="alert">{fallo}</p>}
+      {mensaje && <p className="ok-texto" role="status">{mensaje}</p>}
+      {solicitudId && <p>Reclamo <span className="mono">{solicitudId}</span> · <Link to="/agenda">Ver todas las visitas</Link></p>}
 
       <div className="filtros">
-        {[['activas', 'Próximas'], ['historial', 'Historial'], ['todas', 'Todas']].map(([k, t]) => (
+        {[['activas', 'Pendientes de realizar'], ['historial', 'Historial'], ['todas', 'Todas']].map(([k, t]) => (
           <button key={k} className={`boton chico ${filtro === k ? '' : 'secundario'}`} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t}</button>
         ))}
       </div>
 
       <Tarjeta>
-        <Estado cargando={cargando} error={error} vacio={lista.length === 0 && 'No hay visitas en esta vista.'}>
+        <Estado cargando={cargando} error={error} reintentar={recargar} vacio={lista.length === 0 && 'No hay visitas en esta vista.'}>
           <table className="tabla">
             <thead><tr><th>Visita</th><th>Lugar, motivo y acciones</th></tr></thead>
             <tbody>
@@ -70,21 +79,23 @@ export default function AgendaMaestros() {
                   <td className="sin-corte">{diaLargo(v.fecha)} · {v.hora}<br /><span className="sutil">{v.maestro}</span></td>
                   <td className="celda-ancha">
                     <strong>{v.viviendaCodigo || v.direccion}</strong> <span className="sutil">· {v.cliente}</span>
+                    {v.solicitudId && <div className="mono sutil">Reclamo {v.solicitudId}</div>}
                     <div className="recorte">{v.descripcion || v.notas || '—'}</div>
                     {v.motivoUrgencia && <div className="error">{v.motivoUrgencia}</div>}
                     <div className="visita-estado">
-                    <Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado === 'propuesta' ? 'por confirmar' : v.estado === 'realizada' ? 'resuelta' : v.estado}</Etiqueta>
+                    <Etiqueta tono={TONO_VISITA[v.estado]}>{pasoVisita(v).estado}</Etiqueta>
                     {v.urgente && <> <Etiqueta tono="mal">urgente</Etiqueta></>}
                     {v.confirmacionCliente && <span className="sutil"> cliente: {v.confirmacionCliente}</span>}
                     </div>
+                    <p>{pasoVisita(v).siguiente}</p>
                     <div className="acciones">
                       {v.estado === 'propuesta' && (
-                        <button className="boton chico" onClick={() => accion(() => api.confirmarVisita(v.id))}>Confirmar</button>
+                        <button className="boton chico" onClick={() => accion(() => api.confirmarVisita(v.id), 'Bloque agendado. Falta la respuesta del cliente.')}>Confirmar bloque</button>
                       )}
                       {['propuesta', 'agendada'].includes(v.estado) && (
                         <>
                           <button className="boton chico secundario" onClick={() => setReasignando(reasignando === v.id ? null : v.id)}>Reasignar</button>
-                          <button className="boton chico secundario" onClick={() => accion(() => api.llamarCliente(v.id), 'Llamada iniciada: el cliente confirma marcando 1.')}>Llamar</button>
+                          {v.estado === 'agendada' && <button className="boton chico secundario" onClick={() => accion(() => api.llamarCliente(v.id), 'Solicitud de llamada registrada. El cliente puede confirmar marcando 1.')}>Llamar</button>}
                           <button className="boton chico peligro" onClick={() => accion(() => api.cancelarVisita(v.id, 'Cancelada por postventa'))}>Cancelar</button>
                         </>
                       )}

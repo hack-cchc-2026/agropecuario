@@ -53,7 +53,10 @@ class ConversacionTest < Minitest::Test
     assert_includes nombres('trabajador'), 'ver_pendientes'
     refute_includes nombres('trabajador'), 'registrar_reclamo'
     assert_equal %w[buscar_manual ver_kpis], nombres('admin')
-    assert_includes nombres('cliente'), 'agendar_visita'
+    refute_includes nombres('cliente'), 'agendar_visita'
+    refute_includes nombres('arrendatario'), 'agendar_visita'
+    assert_includes nombres('cliente'), 'ver_visitas'
+    assert_includes nombres('arrendatario'), 'ver_visitas'
     assert_includes nombres('arrendatario'), 'ver_cobros'
     refute_includes nombres('arrendatario'), 'ver_kpis'
     assert_equal %w[buscar_manual ver_visitas], nombres('maestro')

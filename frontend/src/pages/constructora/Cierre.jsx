@@ -4,7 +4,7 @@ import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
 
 export default function Cierre() {
-  const { datos, error, cargando, recargar } = useCarga(() => api.ordenes({ estado: 'agendada' }));
+  const { datos, error, cargando, recargar } = useCarga(() => api.ordenes({ estado: 'agendada', paraCierre: true }));
 
   return (
     <Pagina titulo="Cerrar un trabajo" subtitulo="Sube la foto del trabajo terminado para cerrar la orden.">
@@ -21,13 +21,25 @@ function FormCierre({ o, alCerrar }) {
   const [foto, setFoto] = useState(null);
   const [observaciones, setObservaciones] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState(null);
 
   const cerrar = async (e) => {
     e.preventDefault();
+    setError(null);
+    if (!foto) {
+      setError('Adjunta una foto del trabajo terminado antes de cerrar la orden.');
+      return;
+    }
     setEnviando(true);
-    const fotoCierreKey = foto ? await subirFoto(foto) : null;
-    await api.actualizarOrden(o.id, { estado: 'cerrada', fotoCierreKey, observaciones });
-    alCerrar();
+    try {
+      const fotoCierreKey = foto ? await subirFoto(foto) : null;
+      await api.actualizarOrden(o.id, { estado: 'cerrada', fotoCierreKey, observaciones });
+      alCerrar();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
@@ -36,13 +48,14 @@ function FormCierre({ o, alCerrar }) {
       <form noValidate className="formulario" onSubmit={cerrar}>
         <label>
           Foto del trabajo terminado
-          <input type="file" accept="image/*" required onChange={(e) => setFoto(e.target.files?.[0] || null)} />
+          <input name="fotoCierreKey" type="file" accept="image/*" required onChange={(e) => setFoto(e.target.files?.[0] || null)} />
         </label>
         <label>
           Observaciones
           <textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
         </label>
-        <button className="boton" disabled={enviando}>Cerrar orden</button>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="boton" disabled={enviando}>{enviando ? 'Cerrando…' : 'Cerrar orden'}</button>
       </form>
     </Tarjeta>
   );

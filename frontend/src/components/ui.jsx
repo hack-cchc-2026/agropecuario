@@ -15,8 +15,8 @@ export function Pagina({ titulo, subtitulo, acciones, children }) {
   );
 }
 
-export function Estado({ cargando, error, vacio, children }) {
-  if (cargando) return <p className="sutil">Cargando…</p>;
+export function Estado({ cargando, error, vacio, reintentar, children }) {
+  if (cargando) return <p className="sutil" role="status">Cargando…</p>;
   if (error && /vivienda no encontrada/i.test(error)) {
     return (
       <div className="sin-vivienda">
@@ -28,7 +28,12 @@ export function Estado({ cargando, error, vacio, children }) {
       </div>
     );
   }
-  if (error) return <p className="error">No se pudo cargar: {error}</p>;
+  if (error) return (
+    <div>
+      <p className="error" role="alert">No se pudo cargar: {error}</p>
+      {reintentar && <button type="button" className="boton secundario" onClick={reintentar}>Reintentar</button>}
+    </div>
+  );
   if (vacio) return <p className="sutil">{vacio}</p>;
   return children;
 }
@@ -48,7 +53,7 @@ const TEXTO = {
 export const texto = (valor) => TEXTO[valor] || valor?.replaceAll('_', ' ');
 
 export function Insignia({ valor }) {
-  return <span className={`insignia ${TONO[valor] || 'neutro'}`}>{texto(valor)}</span>;
+  return <span className={`insignia insignia-${TONO[valor] || 'neutro'}`}>{texto(valor)}</span>;
 }
 
 export function Categoria({ valor }) {
@@ -118,8 +123,8 @@ export function GuiaManual({ guia, criticidad = 'moderada', titulo = 'Acciones s
     <div className={`guia-manual ${clase}`}>
       <div className="guia-manual-cabecera">
         <strong>{titulo}</strong>
-        {guia.requiereEmergencia && <span className="insignia mal">Emergencia</span>}
-        {!guia.requiereEmergencia && guia.puedeResolverSolo && <span className="insignia ok">Resoluble por ti</span>}
+        {guia.requiereEmergencia && <span className="insignia insignia-mal">Emergencia</span>}
+        {!guia.requiereEmergencia && guia.puedeResolverSolo && <span className="insignia insignia-ok">Resoluble por ti</span>}
       </div>
       <p>{guia.resumen}</p>
       {guia.pasos?.length > 0 && (

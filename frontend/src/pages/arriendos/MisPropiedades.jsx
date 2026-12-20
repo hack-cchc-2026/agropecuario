@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api/client.js';
+import { config } from '../../config.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, TEXTO_COBRO, TIPOS_COBRO, TIPO_COBRO, TONO_COBRO, periodo, pesos } from '../../lib/formato.js';
@@ -17,7 +18,7 @@ export default function MisPropiedades() {
     <Pagina
       titulo="Arriendos y cuentas"
       subtitulo="Arrendatarios y estado de pago de cada vivienda. El arrendatario paga desde su propia cuenta."
-      acciones={uf?.valor ? <span className="chip">UF hoy <strong>{pesos(uf.valor)}</strong></span> : null}
+      acciones={uf?.valor ? <span className="chip">{uf.simulada ? 'UF de ejemplo' : 'UF hoy'} <strong>{pesos(uf.valor)}</strong></span> : null}
     >
       <Estado cargando={cargando} error={error} vacio={props.length === 0 && 'Aún no tienes propiedades registradas.'}>
         <div className="propiedades">
@@ -27,8 +28,7 @@ export default function MisPropiedades() {
         </div>
       </Estado>
       <p className="sutil nota-fuente">
-        Viviendas de ejemplo construidas a partir de permisos de edificación públicos (datos.gob.cl, licencia PDDL). Arriendo en UF
-        convertido con la UF del día (mindicador.cl).
+        {config.apiMode === 'mock' ? 'Demo local: viviendas ficticias y UF de ejemplo, no vigente. Las cuentas agregadas usan la clave pública postllave; no se guardan contraseñas ni se envían avisos.' : 'Viviendas de ejemplo construidas a partir de permisos de edificación públicos (datos.gob.cl, licencia PDDL). Arriendo convertido con la UF del día (mindicador.cl).'}
       </p>
     </Pagina>
   );
@@ -37,7 +37,7 @@ export default function MisPropiedades() {
 function Propiedad({ p, abierta, onAbrir, onCambio }) {
   // Último período de cada tipo
   const actuales = {};
-  for (const c of p.cobros || []) if (!actuales[c.tipo] || c.periodo > actuales[c.tipo].periodo) actuales[c.tipo] = c;
+  for (const c of p.cobros || []) if (!actuales[c.tipo] || c.periodo >= actuales[c.tipo].periodo) actuales[c.tipo] = c;
   const atrasados = (p.cobros || []).filter((c) => c.estado === 'atrasado');
 
   return (

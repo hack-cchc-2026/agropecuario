@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { config } from '../config.js';
 import { avisar, setTokenProvider } from '../api/client.js';
-import { USUARIOS_DEMO } from '../api/usuarios-demo.js';
+import { USUARIOS_DEMO, cuentasMock } from '../api/usuarios-demo.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -29,6 +29,20 @@ function MockAuth({ children }) {
 
   useEffect(() => {
     setTokenProvider(() => null);
+    const sincronizar = () => setUsuario((actual) => {
+      if (!actual) return null;
+      const vigente = cuentasMock().find((u) => u.id === actual.id && u.activo !== false);
+      if (!vigente) sessionStorage.removeItem('agro.usuario');
+      else sessionStorage.setItem('agro.usuario', JSON.stringify(vigente));
+      return vigente || null;
+    });
+    sincronizar();
+    window.addEventListener('storage', sincronizar);
+    window.addEventListener('postllave:cuentas', sincronizar);
+    return () => {
+      window.removeEventListener('storage', sincronizar);
+      window.removeEventListener('postllave:cuentas', sincronizar);
+    };
   }, []);
 
   const value = useMemo(
@@ -36,14 +50,16 @@ function MockAuth({ children }) {
       modo: 'mock',
       usuario,
       entrar: (u) => {
-        sessionStorage.setItem('agro.usuario', JSON.stringify(u));
-        setUsuario(u);
+        const vigente = cuentasMock().find((x) => x.id === u.id && x.activo !== false);
+        if (!vigente) throw new Error('Esta cuenta no tiene acceso. Contacta a administración.');
+        sessionStorage.setItem('agro.usuario', JSON.stringify(vigente));
+        setUsuario(vigente);
       },
       // Sin API: entra cualquier cuenta de demostración (rol@demo.cl) con la clave local de desarrollo
       entrarConClave: async (email, clave) => {
         exigirMock({ email, clave });
-        const u = USUARIOS_DEMO.find((x) => `${x.id.replace('u-', '')}@demo.cl` === email.trim().toLowerCase());
-        if (!u || clave !== CLAVE_MOCK) {
+        const u = cuentasMock().find((x) => x.email === email.trim().toLowerCase());
+        if (!u || u.activo === false || clave !== CLAVE_MOCK) {
           const e = new Error('Correo o contraseña incorrectos');
           avisar(e.message);
           throw e;
@@ -53,7 +69,7 @@ function MockAuth({ children }) {
       },
       recuperar: async (email) => {
         exigirMock({ email });
-        return { mensaje: 'Si el correo está registrado, te enviamos un enlace para crear una contraseña nueva.' };
+        return { mensaje: 'Demo local: no se envían correos de recuperación. Las cuentas activas usan la clave pública postllave.' };
       },
       salir: () => {
         sessionStorage.removeItem('agro.usuario');

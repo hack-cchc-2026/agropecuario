@@ -30,7 +30,7 @@ function Pagador({ valor }) {
 
 function GastoEstado({ valor }) {
   const tono = { por_aprobar: 'aviso', aprobado: 'info', enviado: 'info', pagado: 'ok' }[valor] || 'neutro';
-  return <span className={`insignia ${tono}`}>{ESTADOS_GASTO[valor] || valor}</span>;
+  return <span className={`insignia insignia-${tono}`}>{ESTADOS_GASTO[valor] || valor}</span>;
 }
 
 // ------------------------------------------------------------ Quién paga
@@ -204,14 +204,15 @@ export function Expediente() {
                 {e.cita && <><dt>Cita</dt><dd className="cita">Manual del propietario, pág. {e.cita.pagina}: «{e.cita.texto}»</dd></>}
               </dl>
             </Tarjeta>
-            <Tarjeta titulo="Ejecución">
+            <Tarjeta titulo="Orden de trabajo">
               {s?.orden ? (
                 <dl className="datos">
                   <dt>Orden</dt><dd className="mono">{s.orden.id}</dd>
-                  <dt>Ejecutó</dt><dd><Responsable valor={s.orden.responsable} /></dd>
-                  <dt>Visita</dt><dd>{fechaCorta(s.orden.fechaVisita || s.orden.fechaPropuesta)}</dd>
+                  <dt>Responsable</dt><dd><Responsable valor={s.orden.responsable} /></dd>
+                  <dt>{s.orden.fechaVisita ? 'Fecha de visita' : 'Fecha orientativa'}</dt>
+                  <dd>{fechaCorta(s.orden.fechaVisita || s.orden.fechaPropuesta)}{!s.orden.fechaVisita && <span className="sutil"> (no reserva una visita)</span>}</dd>
                   <dt>Estado</dt><dd><Insignia valor={s.orden.estado} /></dd>
-                  {s.orden.observaciones && <><dt>Cierre</dt><dd>{s.orden.observaciones}</dd></>}
+                  {s.orden.observaciones && <><dt>Observaciones</dt><dd>{s.orden.observaciones}</dd></>}
                 </dl>
               ) : <p className="sutil">Sin orden de trabajo.</p>}
               <div className="evidencias">
