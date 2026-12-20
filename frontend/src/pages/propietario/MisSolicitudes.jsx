@@ -4,6 +4,8 @@ import { pasoVisita, visitasActivas } from '../../lib/flujoReclamo.js';
 import { diaLargo } from '../../lib/formato.js';
 import { useCarga } from '../../lib/useCarga.js';
 import VisitaClara from '../../components/VisitaClara.jsx';
+import GarantiasCirculares from '../../components/GarantiasCirculares.jsx';
+import { useAuth } from '../../auth/AuthProvider.jsx';
 import {
   Categoria, Criticidad, Estado, GuiaManual, Insignia, Pagina, Prioridad, fechaCorta,
 } from '../../components/ui.jsx';
@@ -41,10 +43,12 @@ function Resumen({ r }) {
 }
 
 export default function MisSolicitudes() {
+  const { usuario } = useAuth();
   const [params] = useSearchParams();
   const reclamo = params.get('solicitudId');
   const { datos, error, cargando, recargar } = useCarga(() => api.solicitudes(), [], 3000);
   const visitas = useCarga(() => api.visitas(), [], 3000);
+  const viviendas = useCarga(() => usuario.rol === 'cliente' ? api.viviendas() : Promise.resolve([]), [usuario.id]);
   const porReclamo = visitasActivas(visitas.datos || []);
 
   return (
@@ -56,6 +60,7 @@ export default function MisSolicitudes() {
       {!reclamo && visitas.datos?.filter((v) => ['propuesta', 'agendada'].includes(v.estado) && new Date(`${v.fecha}T${v.hora}`) > new Date()).slice(0, 1).map((v) => (
         <div className="inicio-proxima" key={v.id}><VisitaClara visita={v} /><Link className="boton" to="/agendar">Ver llamada y responder</Link></div>
       ))}
+      {!reclamo && viviendas.datos?.map((v) => <GarantiasCirculares key={v.id} vivienda={v} />)}
       <Estado cargando={cargando} error={error} reintentar={recargar} vacio={datos?.length === 0 && 'Aún no has reportado problemas.'}>
         <div className="pila">
           {datos?.filter((s) => !reclamo || s.id === reclamo).map((s) => {

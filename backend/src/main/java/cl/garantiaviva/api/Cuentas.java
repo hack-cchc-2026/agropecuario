@@ -161,7 +161,7 @@ final class Cuentas {
         String id = db.tx(() -> {
             String nuevo = (String) db.uno("insert into usuarios (id, nombre, email, rol, telefono, especialidad, vivienda_id)"
                     + " values (nuevo_id('usr'), ?, ?, ?, ?, ?, ?) returning id", nombre, email, rolNuevo, telefono, especialidad, viviendaId).get("id");
-            if ("cliente".equals(rolNuevo)) db.ejecutar("update viviendas set propietario_id = ? where id = ?", nuevo, viviendaId);
+            if ("cliente".equals(rolNuevo)) asignarVivienda(nuevo, viviendaId);
             if (clave != null) fijarClave(nuevo, clave);
             if ("maestro".equals(rolNuevo)) {
                 db.ejecutar("insert into disponibilidad_maestro (maestro_id, dia_semana, hora) select ?, d, h::time"
@@ -170,8 +170,9 @@ final class Cuentas {
             return nuevo;
         });
         // Sin contraseña: la persona recibe la invitación y la elige ella (vence en 3 días)
-        if (clave == null && avisos != null) avisos.invitacion(id, email, nombre, emitirEnlace(id, "3 days"));
-        ctx.status(201).json(db.uno(SQL_USUARIO + " where id = ?", id));
+        Map<String, Object> resultado = db.uno(SQL_USUARIO + " where id = ?", id);
+        if (clave == null && avisos != null) resultado.put("avisoInvitacion", invitar(id));
+        ctx.status(201).json(resultado);
     }
 
     /** Editar correo (solo admin), teléfono, nombre, especialidad, estado o contraseña. Cada persona puede editar sus propios datos. */
@@ -212,17 +213,30 @@ final class Cuentas {
             if (v != null && db.uno("select 1 as ok from viviendas where id = ?", v) == null) {
                 throw new Falla(400, "Esa vivienda no existe", List.of("viviendaId"));
             }
-            db.ejecutar("update usuarios set vivienda_id = ? where id = ?", v, id);
-            if (v != null && "cliente".equals(db.uno("select rol from usuarios where id = ?", id).get("rol"))) {
-                db.ejecutar("update viviendas set propietario_id = ? where id = ?", id, v);
-            }
+            if ("cliente".equals(db.uno("select rol from usuarios where id = ?", id).get("rol"))) asignarVivienda(id, v);
+            else db.ejecutar("update usuarios set vivienda_id = ? where id = ?", v, id);
         }
         if (b.containsKey("clave")) fijarClave(id, texto(b, "clave", true));
-        if (admin && Boolean.TRUE.equals(b.get("invitar")) && avisos != null) {
-            Map<String, Object> u = db.uno("select email, nombre from usuarios where id = ?", id);
-            avisos.invitacion(id, (String) u.get("email"), (String) u.get("nombre"), emitirEnlace(id, "3 days"));
-        }
-        ctx.json(db.uno(SQL_USUARIO + " where id = ?", id));
+        Map<String, Object> resultado = db.uno(SQL_USUARIO + " where id = ?", id);
+        if (admin && Boolean.TRUE.equals(b.get("invitar")) && avisos != null) resultado.put("avisoInvitacion", invitar(id));
+        ctx.json(resultado);
+    }
+
+    Map<String, Object> invitar(String id) {
+        Map<String, Object> u = db.uno("select email, nombre from usuarios where id = ?", id);
+        return avisos.invitacion(id, (String) u.get("email"), (String) u.get("nombre"), emitirEnlace(id, "3 days"));
+    }
+
+    private void asignarVivienda(String id, String viviendaId) {
+        db.tx(() -> {
+            // Una reasignación autorizada por administración no deja accesos antiguos.
+            if (viviendaId != null) {
+                db.ejecutar("update usuarios set vivienda_id = null where vivienda_id = ? and id <> ? and rol = 'cliente'", viviendaId, id);
+                db.ejecutar("update viviendas set propietario_id = ?, propietario = (select nombre from usuarios where id = ?) where id = ?", id, id, viviendaId);
+            }
+            db.ejecutar("update usuarios set vivienda_id = ? where id = ?", viviendaId, id);
+            return null;
+        });
     }
 
     /**

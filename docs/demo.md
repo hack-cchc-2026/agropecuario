@@ -2,6 +2,14 @@
 
 **Antes de empezar:** abre https://garantia-viva.vercel.app/entrar y pulsa **Reiniciar datos de demostración**. Ten tres pestañas: **Cliente (Matías Fuentes)**, **Trabajador (Carla Rojas)** y **Arrendatario (Diego Soto)**. Si configuraste Twilio, ten a mano el celular del cliente de la demo.
 
+### Desplegar las garantías y los correos
+
+- Aplicar las migraciones `20261220000014_conserva_asignaciones_y_fechas.sql` y `20261220000015_permite_enlaces_desde_api.sql`, y desplegar frontend, API y agente juntos. La primera conserva propietarios, viviendas principales, fechas CBR e invitaciones vigentes al reiniciar; la segunda permite crear enlaces únicamente al rol privado `api_garantia`. No desactivar RLS ni conceder acceso a `anon` o `authenticated`.
+- En **Mi vivienda**, 10 y 5 años parten de recepción DOM; 3 años, de inscripción CBR. Si falta esa fecha, administración la registra. Una propuesta antigua calculada sin fecha exige corregir su cobertura y responsable: no basta con aprobarla después de registrar el documento.
+- El MP3 **Escuchar ejemplo** no realiza llamadas, no confirma visitas ni envía avisos. La llamada real es una acción separada: marcar **1** confirma y **2** pide otro horario. Revisar **Avisos enviados** distingue solicitudes simuladas, enviadas, respondidas y fallidas.
+- Los correos `@demo.cl` son simulados. Para una cuenta real, revisar el diagnóstico de Resend y verificar remitente/dominio; la presencia de variables no prueba entrega. Un HTTP 500 al crear el enlace es anterior al envío: revisar RLS de `recuperaciones_clave` antes de reenviar.
+- **Apariencia** integra tema claro/oscuro y texto 90–150 %; ambos se conservan en este navegador. Para validar sin efectos externos, iniciar el frontend con `VITE_API_MODE=mock` y usar únicamente las cuentas demo.
+
 ## 0:00 – 0:20 · El problema
 "Una inmobiliaria responde por cada vivienda hasta 10 años. Cada reclamo es un correo, una visita y una discusión sobre si la garantía cubre y quién paga. PostLlave es un agente que hace ese trabajo, conecta a la inmobiliaria, la constructora, el propietario y el arrendatario, y deja a postventa solo las decisiones que importan."
 

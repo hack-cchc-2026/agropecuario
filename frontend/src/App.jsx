@@ -8,6 +8,7 @@ import Restablecer from './pages/Restablecer.jsx';
 import AgentePanel from './components/AgentePanel.jsx';
 import { Expediente, Gasto, QuienPaga, ResumenCostos } from './pages/finanzas/Finanzas.jsx';
 import Icono from './components/Icono.jsx';
+import TamanoTexto from './components/TamanoTexto.jsx';
 
 import Panel from './pages/postventa/Panel.jsx';
 import Bandeja from './pages/postventa/Bandeja.jsx';
@@ -228,6 +229,7 @@ export default function App() {
           <span className="sutil">{rol.etiqueta}</span>
         </div>
         <div className="barra-acciones">
+          <TamanoTexto />
           {!agenteAbierto && (
             <button className="boton boton-asistente" aria-label="Preguntar al asistente" onClick={() => mostrarChat(true)}>
               <img src="/llavi-cara.png" alt="" width="24" height="24" />

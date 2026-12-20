@@ -25,7 +25,7 @@ module Agro
         instrucciones: config['instrucciones'].to_s,
         solicitud: sol,
         vivienda: vivienda,
-        garantias: Reglas.garantias(vivienda['fechaRecepcion'], plazos: config['plazosGarantiaAnios'], hoy: hoy),
+        garantias: Reglas.garantias(vivienda['fechaRecepcion'], fecha_inscripcion: vivienda['fechaInscripcion'] || vivienda.dig('ficha', 'fechaInscripcion'), plazos: config['plazosGarantiaAnios'], hoy: hoy),
         manual: @api.buscar_manual(sol['descripcion'], vivienda_id: vivienda['id']),
         proveedores: proveedores,
         correcciones: @api.correcciones
@@ -51,6 +51,7 @@ module Agro
     def aplicar_reglas(sol, vivienda, propuesta, proveedores, config)
       categoria = propuesta['categoria']
       cob = Reglas.cobertura(categoria: categoria, fecha_recepcion: vivienda['fechaRecepcion'],
+                             fecha_inscripcion: vivienda['fechaInscripcion'] || vivienda.dig('ficha', 'fechaInscripcion'),
                              plazos: config['plazosGarantiaAnios'], hoy: hoy)
       responsable = Reglas.responsable(
         cubierta: cob[:cubierta], sugerido: propuesta['responsableSugerido'],
@@ -61,6 +62,7 @@ module Agro
         categoria: categoria, cubierta: cob[:cubierta], responsable: responsable,
         costo_estimado: propuesta['costoEstimado'], confianza: confianza, config: config
       )
+      motivos.unshift('Falta la fecha legal de inicio de garantía: revisar documentos antes de decidir la cobertura') if cob[:falta_fecha]
       motivos.unshift(propuesta['errorAgente']) if propuesta['errorAgente']
 
       {

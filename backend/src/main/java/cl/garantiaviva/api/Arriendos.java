@@ -142,7 +142,7 @@ final class Arriendos {
         Usuario u = rol(ctx, "propietario", "inmobiliaria");
         Map<String, Object> v = db.uno("select id, codigo, propietario_id from viviendas where id = ?", viviendaId);
         if (v == null) throw new Falla(404, "Propiedad no encontrada");
-        if (!u.es("inmobiliaria") && !u.id().equals(v.get("propietarioId"))) throw new Falla(403, "Esa propiedad no es tuya");
+        if (!u.es("inmobiliaria") && !Acceso.propia(u, viviendaId, v.get("propietarioId"))) throw new Falla(403, "No tienes permiso para administrar esta vivienda");
         return v;
     }
 
@@ -153,13 +153,14 @@ final class Arriendos {
         String email = texto(b, "email", true).toLowerCase();
         String telefono = texto(b, "telefono", false);
         String clave = texto(b, "clave", false);
+        if (telefono != null && !telefono.replaceAll("[^0-9]", "").matches("\\d{8,12}")) throw new Falla(400, "Ingresa un teléfono, no un correo", List.of("telefono"));
         double montoUf = App.numero(b, "montoUf");
         int dia = b.get("diaPago") instanceof Number n ? n.intValue() : 5;
         if (nombre.length() > 120 || !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) throw new Falla(400, "Nombre o correo inválido");
         if (montoUf <= 0 || montoUf > 500) throw new Falla(400, "El arriendo debe estar entre 0 y 500 UF");
         if (dia < 1 || dia > 28) throw new Falla(400, "Día de pago entre 1 y 28");
 
-        String arrId = db.tx(() -> {
+        Map<String, Object> alta = db.tx(() -> {
             Map<String, Object> existente = db.uno("select id, rol from usuarios where lower(email) = ?", email);
             String uid;
             if (existente != null) {
@@ -175,10 +176,11 @@ final class Arriendos {
                     + " values (?, ?, ?, ?, current_date) returning id", v.get("id"), uid, montoUf, dia).get("id");
             db.ejecutar("update viviendas set arrendatario = ? where id = ?", nombre, v.get("id"));
             generarCobros((String) v.get("id"), YearMonth.now(Calendario.CHILE));
-            return id;
+            return Map.<String, Object>of("id", id, "nuevaCuenta", existente == null);
         });
         Map<String, Object> a = db.uno("select a.id, a.monto_uf, a.dia_pago, u.id as arrendatario_id, u.nombre from arriendos a"
-                + " join usuarios u on u.id = a.arrendatario_id where a.id = ?", arrId);
+                + " join usuarios u on u.id = a.arrendatario_id where a.id = ?", alta.get("id"));
+        if (clave == null && Boolean.TRUE.equals(alta.get("nuevaCuenta"))) a.put("avisoInvitacion", cuentas.invitar((String) a.get("arrendatarioId")));
         avisos.aUsuario((String) a.get("arrendatarioId"), List.of("whatsapp", "email"), "Bienvenido a PostLlave",
                 "Quedó registrado como arrendatario de " + v.get("codigo") + ". Arriendo de " + montoUf
                         + " UF con pago el día " + dia + " de cada mes. Puede pagar desde su cuenta.", null, null);

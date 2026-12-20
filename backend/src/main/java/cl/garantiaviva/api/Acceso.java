@@ -13,7 +13,7 @@ final class Acceso {
 
     static List<String> viviendas(Db db, Usuario u) {
         String sql = switch (u.rol()) {
-            case "cliente", "propietario" -> "select id from viviendas where id = ? or propietario_id = ? order by id";
+            case "cliente", "propietario" -> "select id from viviendas where (id = ? and propietario_id is null) or propietario_id = ? order by id";
             case "arrendatario" -> "select vivienda_id as id from arriendos where arrendatario_id = ? and activo";
             case "maestro" -> "select distinct vivienda_id as id from visitas where maestro_id = ? and vivienda_id is not null";
             default -> null;
@@ -24,6 +24,12 @@ final class Acceso {
                 ? new Object[]{u.viviendaId(), u.id()} : new Object[]{u.id()};
         for (Map<String, Object> f : db.lista(sql, p)) r.add((String) f.get("id"));
         return r;
+    }
+
+    // La vivienda asignada también acredita al dueño en datos antiguos sin propietario_id.
+    // Una asignación antigua nunca permite acceder a una vivienda de otro propietario.
+    static boolean propia(Usuario u, String viviendaId, Object propietarioId) {
+        return u.id().equals(propietarioId) || (propietarioId == null && viviendaId.equals(u.viviendaId()));
     }
 
     /** Literal de arreglo de Postgres para usar con ?::text[] (los ids solo tienen letras, números y guiones). */

@@ -29,6 +29,7 @@ export default function Notificaciones() {
           })}
         </div>
       )}
+      {avisos.datos?.emailDetalle && <Tarjeta titulo="¿Por qué puede no llegar un correo?"><p>{avisos.datos.emailDetalle}</p><p className="sutil">Las direcciones @demo.cl son de ejemplo: nunca reciben correos reales. «Enviada» significa que el proveedor la aceptó, no que llegó a la bandeja de entrada.</p></Tarjeta>}
       <Tarjeta>
         <Estado cargando={cargando} error={error} vacio={lista.length === 0 && 'Aún no hay avisos.'}>
           <table className="tabla">
@@ -40,7 +41,7 @@ export default function Notificaciones() {
                   <td>{CANAL[n.canal] || n.canal}</td>
                   <td className="sutil">{n.destino}</td>
                   <td><strong>{n.asunto}</strong><br /><span className="sutil">{n.mensaje?.slice(0, 160)}</span></td>
-                  <td><Etiqueta tono={TONO[n.estado] || 'neutro'}>{n.estado}</Etiqueta>{n.detalle && <div className="sutil">{String(n.detalle).slice(0, 80)}</div>}</td>
+                  <td><Etiqueta tono={TONO[n.estado] || 'neutro'}>{n.estado}</Etiqueta>{n.detalle && <div className="sutil">{String(n.detalle)}</div>}</td>
                 </tr>
               ))}
             </tbody>

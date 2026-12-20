@@ -22,7 +22,7 @@ module Agro
     end
 
     def garantias_por_vencer(vivienda, config)
-      Reglas.garantias(vivienda['fechaRecepcion'], plazos: config['plazosGarantiaAnios'], hoy: hoy)
+      Reglas.garantias(vivienda['fechaRecepcion'], fecha_inscripcion: vivienda['fechaInscripcion'] || vivienda.dig('ficha', 'fechaInscripcion'), plazos: config['plazosGarantiaAnios'], hoy: hoy)
             .select { |g| g['vigente'] && g['diasRestantes'] <= config['diasAvisoGarantia'] }
             .map do |g|
               alerta(vivienda['id'], 'garantia_por_vencer', 'advertencia', g['vence'],

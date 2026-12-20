@@ -41,8 +41,8 @@ export default function ConfigAgente() {
                 <input type="number" step="10000" min="0" value={form.montoMaximoSinAprobacion} onChange={num('montoMaximoSinAprobacion')} />
               </label>
             </Tarjeta>
-            <Tarjeta titulo="Plazos de garantía (años desde la recepción definitiva)">
-              <p className="sutil">Por confirmar con legal: el plazo de estructura en la LGUC.</p>
+            <Tarjeta titulo="Plazos de garantía (años)">
+              <p className="sutil">Estructura e instalaciones: desde la recepción definitiva municipal (DOM). Terminaciones: desde la inscripción a nombre del comprador en el Conservador de Bienes Raíces (CBR).</p>
               {['terminacion', 'instalacion', 'estructura'].map((t) => (
                 <label key={t}>
                   {ETIQUETA_CATEGORIA[t]}
