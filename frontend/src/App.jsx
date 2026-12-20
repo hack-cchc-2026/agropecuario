@@ -41,7 +41,8 @@ import Notificaciones from './pages/agenda/Notificaciones.jsx';
 import MisPropiedades from './pages/arriendos/MisPropiedades.jsx';
 import MisPagos, { PagoPrueba, ResultadoPago } from './pages/arriendos/MisPagos.jsx';
 import Cobranza from './pages/arriendos/Cobranza.jsx';
-import MiAgenda from './pages/maestro/MiAgenda.jsx';
+import MiAgenda, { Historial as HistorialMaestro, MiDisponibilidad, Proximas } from './pages/maestro/MiAgenda.jsx';
+import CerrarVisita from './pages/maestro/CerrarVisita.jsx';
 import Metricas from './pages/Metricas.jsx';
 import ComoFunciona from './pages/ComoFunciona.jsx';
 
@@ -111,7 +112,13 @@ const ARRENDATARIO = [
 
 const MAESTRO = [
   ['Mi trabajo', [
-    ['/mi-agenda', 'Mis visitas', MiAgenda],
+    ['/mi-agenda', 'Hoy', MiAgenda],
+    ['/mis-proximas', 'Próximas visitas', Proximas],
+    ['/cerrar-visita', 'Cerrar visita', CerrarVisita],
+  ]],
+  ['Mi registro', [
+    ['/mi-historial', 'Historial y fotos', HistorialMaestro],
+    ['/mi-disponibilidad', 'Mi disponibilidad', MiDisponibilidad],
   ]],
 ];
 
@@ -145,14 +152,14 @@ const ICONOS = {
   '/reportar': 'image', '/mis-solicitudes': 'list', '/mi-vivienda': 'home', '/calendario': 'calendar',
   '/manual': 'documentation', '/metricas': 'chart', '/avisos': 'device-mobile', '/ordenes-agendadas': 'clipboard',
   '/cobranza': 'credit-card', '/agendar': 'time', '/propiedades': 'office-branch', '/mis-pagos': 'credit-card',
-  '/mi-agenda': 'wrench', '/datos-publicos': 'leaf', '/como-funciona': 'speech',
+  '/mi-agenda': 'wrench', '/mis-proximas': 'calendar', '/cerrar-visita': 'ok-sign', '/mi-historial': 'image', '/mi-disponibilidad': 'time', '/datos-publicos': 'leaf', '/como-funciona': 'speech',
 };
 
 const SECCIONES = { superadmin: SUPERADMIN, admin: ADMIN, trabajador: TRABAJADOR, cliente: CLIENTE, arrendatario: ARRENDATARIO, maestro: MAESTRO };
 
 // Rutas fuera del menú (vuelta de la pasarela de pago)
 const EXTRA = [['/pago-prueba/:id', PagoPrueba], ['/pagos/resultado', ResultadoPago]];
-const RUTAS_SIN_CHAT = new Set(['/reportar', '/bandeja', '/agenda', '/agendar', '/mi-agenda', '/ordenes']);
+const RUTAS_SIN_CHAT = new Set(['/reportar', '/bandeja', '/agenda', '/agendar', '/mi-agenda', '/cerrar-visita', '/ordenes']);
 
 export default function App() {
   const { usuario, salir } = useAuth();
