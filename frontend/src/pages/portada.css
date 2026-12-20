@@ -48,7 +48,9 @@
 .pl-video-controles button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:8px; border:0; border-radius:10px; background:transparent; color:#e8dff4; font-size:11px; cursor:pointer; }
 .pl-video-controles button:last-child { color:var(--pl-lima); }
 .pl-video-controles button:hover { background:#ffffff0d; }
-.pl-video-descripcion { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.pl-video-transcripcion { padding:12px 17px 16px; border-top:1px solid var(--pl-linea); font-size:11px; color:var(--pl-tenue); }
+.pl-video-transcripcion summary { cursor:pointer; min-height:28px; color:var(--pl-lila); }
+.pl-video-transcripcion .pl-video-descripcion { margin-top:8px; font-size:12px; line-height:1.7; }
 .pl-universo-pie { font-size:9px; letter-spacing:.26em; color:#b8a2d0; }
 .pl-explorar { position:absolute; left:6%; bottom:29px; display:inline-flex; align-items:center; gap:13px; font-size:10px; color:var(--pl-tenue)!important; }
 .pl-explorar span { display:grid; place-items:center; height:29px; width:29px; border:1px solid var(--pl-linea); border-radius:50%; font-size:16px; }

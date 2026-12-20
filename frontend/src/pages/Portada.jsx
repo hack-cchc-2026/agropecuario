@@ -69,7 +69,7 @@ function PresentacionLlavi() {
           )}
         </div>
         {!error && <div className="pl-video-controles" role="group" aria-label="Controles de la presentación de Llavi"><button type="button" onClick={() => setReproduciendo(!reproduciendo)}><span aria-hidden="true">{reproduciendo ? 'Ⅱ' : '▶'}</span>{reproduciendo ? 'Pausar video' : 'Reproducir video'}</button><button type="button" onClick={alternarSonido} aria-pressed={!silenciado}>{silenciado ? 'Escuchar a Llavi' : 'Silenciar'}</button></div>}
-        <p className="pl-video-descripcion" id="pl-video-descripcion">Llavi te saluda desde un universo violeta: «Hola. Te doy la bienvenida a nuestra plataforma. Estoy listo para ayudarte en todo lo que necesites. Comencemos juntos».</p>
+        <details className="pl-video-transcripcion"><summary>Leer saludo de Llavi</summary><p className="pl-video-descripcion" id="pl-video-descripcion">Llavi te saluda desde un universo violeta: «Hola. Te doy la bienvenida a nuestra plataforma. Estoy listo para ayudarte en todo lo que necesites. Comencemos juntos».</p></details>
       </div>
       <span className="pl-universo-pie">TU NUEVO ALIADO EN CASA</span>
     </div>
