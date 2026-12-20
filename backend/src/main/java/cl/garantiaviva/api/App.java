@@ -231,6 +231,22 @@ public final class App {
             db.ejecutar("update solicitudes set revisada_en = coalesce(revisada_en, now()) where id = ?", ctx.pathParam("id"));
             ctx.json(Map.of("ok", true));
         });
+        app.get("/api/visitas/{id}/fotos", ctx -> {
+            Usuario u = usuario(ctx);
+            Map<String, Object> v = db.uno("select maestro_id, cliente_id, evidencia, firma_key from visitas where id = ?", ctx.pathParam("id"));
+            if (v == null) throw new Falla(404, "Visita no encontrada");
+            boolean puede = u.es("inmobiliaria", "admin") || u.id().equals(v.get("maestroId")) || u.id().equals(v.get("clienteId"));
+            if (!puede) throw new Falla(403, "No puedes ver las fotos de esta visita");
+            List<Map<String, Object>> fotos = new ArrayList<>();
+            if (v.get("firmaKey") instanceof String k) fotos.add(Map.of("key", k, "url", String.valueOf(srv.urlLectura(k))));
+            if (v.get("evidencia") instanceof List<?> l) {
+                for (Object o : l) {
+                    String k = String.valueOf(o);
+                    fotos.add(Map.of("key", k, "url", String.valueOf(srv.urlLectura(k))));
+                }
+            }
+            ctx.json(fotos);
+        });
         app.get("/api/manual/buscar", this::buscarManual);
 
         // --- Decisiones del agente ---

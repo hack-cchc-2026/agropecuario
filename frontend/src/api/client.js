@@ -109,6 +109,7 @@ export const api = {
   cancelarVisita: (id, motivo) => request('POST', `/visitas/${id}/cancelar`, { motivo }),
   llamarCliente: (id) => request('POST', `/visitas/${id}/llamar`),
   cerrarVisita: (id, data) => request('POST', `/visitas/${id}/cierre`, data),
+  fotosVisita: (id) => request('GET', `/visitas/${id}/fotos`),
   recomendacion: (solicitudId) => request('GET', `/agenda/recomendacion${qs({ solicitudId })}`),
   marcarRevisada: (id) => request('POST', `/solicitudes/${id}/revisada`),
   responderVisita: (id, digito) => request('POST', `/visitas/${id}/respuesta`, { digito }),

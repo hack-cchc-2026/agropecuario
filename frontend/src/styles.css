@@ -729,3 +729,46 @@ textarea { min-height: 80px; resize: vertical; }
 .cierre-fotos { display: flex; flex-wrap: wrap; gap: 8px; }
 .cierre-fotos img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radio); border: 1px solid var(--borde); }
 .ventana-propuesta { padding: 10px 12px; border-radius: var(--radio); background: var(--info-suave); }
+
+/* Ventanas del maestro */
+.kpis-maestro { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.kpi-mini { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.kpi-mini strong { font-size: 1.6rem; line-height: 1; }
+.kpi-mini span { color: var(--sutil); font-size: 0.85rem; }
+.kpi-mini.alerta { border-color: var(--mal); background: var(--mal-suave); }
+.lista-maestro { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.visita-maestro { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 12px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.visita-maestro.urgente { border-left: 4px solid var(--mal); }
+.visita-maestro-hora { display: grid; align-content: start; gap: 2px; }
+.visita-maestro-hora strong { font-size: 1.35rem; }
+.visita-maestro-cuerpo { display: grid; gap: 4px; min-width: 0; }
+.visita-maestro-cuerpo .acciones { margin-top: 6px; }
+.informe-texto { white-space: pre-line; margin: 4px 0; }
+.fotos-grupo h4 { margin: 10px 0 6px; font-size: 0.9rem; }
+.cierre-fotos.grandes img, .foto-previa img { width: 104px; height: 104px; object-fit: cover; border-radius: var(--radio); border: 1px solid var(--borde); display: block; }
+.foto-sin-vista { display: grid; place-items: center; width: 104px; height: 104px; padding: 6px; font-size: 0.7rem; text-align: center; word-break: break-all; border: 1px dashed var(--borde); border-radius: var(--radio); color: var(--sutil); }
+.visita-resumen { margin-bottom: 12px; }
+.pasos-cierre { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.pasos-cierre li { display: flex; align-items: center; gap: 6px; color: var(--sutil); font-size: 0.9rem; }
+.pasos-cierre li.actual { color: var(--texto); font-weight: 600; }
+.paso-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--borde); font-size: 0.8rem; }
+.pasos-cierre li.actual .paso-num { background: var(--acento); border-color: var(--acento); color: #fff; }
+.pasos-cierre li.hecho .paso-num { background: var(--ok-suave); border-color: var(--ok); color: var(--ok); }
+.opciones-resultado { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.opcion-resultado { display: grid; gap: 4px; text-align: left; padding: 14px; min-height: 44px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
+.opcion-resultado:active { transform: scale(0.98); }
+.opcion-resultado.elegido { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento-suave); }
+.selector-fotos { border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px; margin: 0; display: grid; gap: 8px; }
+.selector-fotos legend { font-weight: 600; padding: 0 4px; }
+.obligatorio { color: var(--mal); font-weight: 400; font-size: 0.85rem; }
+.foto-previa { position: relative; margin: 0; }
+.quitar-foto { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.agregar-foto { width: 104px; height: 104px; display: grid; place-items: center; align-content: center; gap: 2px; border: 2px dashed var(--borde); border-radius: var(--radio); color: var(--sutil); cursor: pointer; text-align: center; font-size: 0.8rem; }
+.agregar-foto span[aria-hidden] { font-size: 1.8rem; line-height: 1; }
+.agregar-foto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.agregar-foto:focus-within { outline: 2px solid var(--anillo); outline-offset: 2px; }
+.casilla-texto { display: flex !important; gap: 8px; align-items: flex-start; }
+.revision-cierre { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
+.revision-cierre dt { font-weight: 600; }
+.revision-cierre dd { margin: 0; }
+@media (max-width: 520px) { .visita-maestro { grid-template-columns: 1fr; } .revision-cierre { grid-template-columns: 1fr; } }

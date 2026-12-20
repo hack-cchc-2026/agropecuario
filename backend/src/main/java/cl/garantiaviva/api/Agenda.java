@@ -651,7 +651,7 @@ final class Agenda {
                 evidencia.add(k);
             }
         }
-        if (evidencia.size() > 6) throw new Falla(400, "Máximo 6 fotos");
+        if (evidencia.size() > 15) throw new Falla(400, "Máximo 15 fotos");
         String firma = texto(b, "firmaKey", false);
         String json = "[" + String.join(",", evidencia.stream().map(k -> "\"" + k.replace("\"", "") + "\"").toList()) + "]";
         if ("terminada".equals(resultado)) {

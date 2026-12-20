@@ -120,6 +120,11 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
     return db.disponibilidad[id] ?? DISPONIBILIDAD;
   }
   if (area !== 'visitas') return undefined;
+  if (id && accion === 'fotos' && method === 'GET') {
+    const v = db.visitas.find((x) => x.id === id && visibles(x));
+    if (!v) fallo(404, 'Visita no encontrada');
+    return [v.firmaKey, ...(v.evidencia || [])].filter(Boolean).map((key) => ({ key, url: null }));
+  }
   if (!id && method === 'GET') {
     return db.visitas.filter((v) => visibles(v) && (!q.estado || v.estado === q.estado))
       .sort((a, b) => `${a.fecha}T${a.hora}`.localeCompare(`${b.fecha}T${b.hora}`));
@@ -184,6 +189,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
       if (!postventa && u?.id !== v.maestroId) fallo(403, 'Solo el maestro de la visita o postventa');
       if (!['terminada', 'ausente', 'reagendar'].includes(body.resultado)) fallo(400, 'Resultado inválido');
       if (!body.informe || body.informe.trim().length < 5) fallo(400, 'Escribe qué se hizo (5 a 2000 caracteres)');
+      if ((body.evidencia || []).length > 15) fallo(400, 'Máximo 15 fotos');
       if (body.resultado === 'terminada' && !body.firmaKey) fallo(400, 'Falta la foto del talonario firmado por el cliente');
       Object.assign(v, { resultado: body.resultado, informe: body.informe, evidencia: body.evidencia || [], firmaKey: body.firmaKey || null });
       if (body.resultado === 'terminada') {
