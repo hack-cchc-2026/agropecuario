@@ -9,6 +9,8 @@
 - Abrir la demo con cuentas y datos ficticios. Dejar listo un archivo de foto ficticio y tres sesiones: propietario, postventa y maestro. Si usan pestañas, comprobar que comparten los datos pero no pisan la sesión de otro rol.
 - Ensayar un goteo sin señales de urgencia, una grieta diagonal que necesita revisión humana y una caída controlada solo del análisis. Guardar los tres IDs para seguirlos sin buscar por descripción.
 - Tener una copia local ya levantada: desde `frontend/`, `npm ci` y luego `VITE_API_MODE=mock npm run dev`. Este modo usa reglas simuladas y almacenamiento del navegador: no ejecuta Gemini, ni envía WhatsApp, correo o llamadas reales.
+- Mostrar las tarjetas de visitas, los anillos 10/5/3 con sus fechas DOM/CBR y **Apariencia** (tema claro/oscuro y texto ajustable), sin atribuir fechas a una vivienda que no las tenga.
+- Para la llamada, usar el MP3 identificado como ejemplo; no confirma la visita. El correo de acceso y un WhatsApp trial en inglés llegaron al destinatario de prueba, pero la llamada real fue rechazada por Twilio y la plantilla española quedó pendiente. No presentar esos ensayos aislados como una confirmación automática multicanal. [Estado de los canales](../README.md#avisos-qué-se-comprobó-el-20-de-diciembre-de-2026).
 - Mostrar el contraste entre declaración inicial, control de avance y commits/PR del evento. No atribuir al hackathon mejoras previas o posteriores.
 
 ## Cronómetro

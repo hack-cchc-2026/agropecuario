@@ -20,7 +20,7 @@ Un agente de postventa que atiende el reclamo de principio a fin:
 1. **Recibe** el reclamo desde la app o por conversación, con foto.
 2. **Clasifica** con IA (Google Gemini): categoría, responsable, costo estimado y la cita textual del manual del propietario que lo respalda.
 3. **Aplica reglas en código** para lo que tiene consecuencia legal o de costo: plazo de garantía, cobertura, quién paga y cuándo decide una persona.
-4. **Actúa:** los casos simples salen con orden de trabajo y visita propuesta. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación humana con el motivo explicado.
+4. **Actúa:** los casos simples pueden generar una orden de trabajo, sin reservar una hora. Postventa coordina la visita y el cliente responde. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación humana con el motivo explicado.
 5. **Aprende:** cada corrección de postventa entra como ejemplo en las decisiones siguientes.
 6. **Previene:** la revisión de mantenimiento cruza sensores, garantías por vencer y mantenciones, y genera alertas.
 7. **Cierra la cuenta:** cada reclamo queda con su pagador, costo real, estado del gasto y un expediente con evidencia.
@@ -30,8 +30,8 @@ Un agente de postventa que atiende el reclamo de principio a fin:
 | Pregunta | Respuesta |
 |---|---|
 | **¿Quién es su dueño?** | El área de postventa de la inmobiliaria. El superadmin escribe las instrucciones del agente (el texto que se agrega a su prompt) sin tocar código, el admin crea las cuentas de trabajadores, maestros y arrendatarios, y postventa responde por cada decisión que el agente toma. |
-| **¿Cuándo actúa?** | Por evento: en segundos cuando entra un reclamo (formulario o chat) y cada vez que alguien le escribe. Por calendario, con Vercel Schedules: todos los días a las 8:00 de Chile actualiza feriados y UF, genera los cobros del mes, envía recordatorios de pago y corre la revisión de mantenimiento (sensores, garantías por vencer, mantenciones); cada hora hábil cierra las visitas terminadas y envía el respaldo. |
-| **¿Hasta dónde llega sola?** | Clasifica, cita el manual, crea la orden y propone la visita en el primer bloque libre del maestro adecuado. No decide sola cuando el caso es de estructura, la garantía está vencida, la confianza es baja o el costo es alto: lo deja en la bandeja con el motivo. Las urgencias de fin de semana o feriado generan una alerta y una propuesta para el siguiente día hábil, pero la confirma el trabajador. Los pagos los hace el arrendatario en Mercado Pago, nunca el agente. |
+| **¿Cuándo actúa?** | Al enviar un reclamo al análisis o al escribir en el chat. Vercel Schedules programa una tarea diaria a las 8:00 de Chile para datos públicos, cobros, recordatorios y mantenimiento; la tarea de visitas libera propuestas vencidas y ofrece otro bloque. Las visitas realizadas se cierran manualmente. La entrega de avisos depende del proveedor. |
+| **¿Hasta dónde llega sola?** | Clasifica, cita el manual y crea una orden cuando las reglas lo permiten. La agenda puede sugerir un bloque para urgencias, pero postventa coordina la visita y el cliente responde. Estructura, garantía vencida, baja confianza o costo alto pasan a revisión humana. El agente no realiza pagos. |
 | **¿Cómo se corrige?** | Postventa aprueba, rechaza o corrige cada decisión en la bandeja, y la corrección entra como ejemplo en las siguientes. El trabajador reasigna o cancela visitas. El superadmin ajusta las instrucciones del agente. Las reglas con consecuencia legal o de costo (plazos de la LGUC, quién paga) están en código con tests, así que el modelo no las puede saltar. |
 | **¿Qué necesita para funcionar en una empresa real?** | Cargar sus proyectos, viviendas, manual del propietario y proveedores (hoy son datos de ejemplo, más datos públicos de feriados, UF y permisos de edificación). Conectar sensores reales. Un número de WhatsApp Business y una cuenta de Mercado Pago de producción. Validar con su área legal los plazos y las reglas de quién paga. Y medir durante un piloto qué porcentaje de casos resuelve sin intervención. |
 
@@ -55,8 +55,8 @@ El track pide cuidar qué datos ve cada parte. Los permisos se aplican en la API
 
 ## Valor para la cadena de valor
 
-- **Postventa:** los casos simples se resuelven sin intervención; el equipo revisa solo los que requieren criterio.
-- **Propietario:** respuesta en segundos, con la cita del manual y la fecha de visita.
+- **Postventa:** automatiza la clasificación y la orden de casos permitidos; conserva la coordinación y las excepciones humanas.
+- **Propietario:** ve la cita del manual y el siguiente paso; la fecha solo es una visita confirmada después de coordinarla y aceptarla.
 - **Inmobiliaria y finanzas:** quién paga cada reclamo según regla explícita, costo real contra estimado y lo que se puede repetir a constructora y subcontratistas.
 - **Constructora:** órdenes con diagnóstico, agenda y cierre con foto de evidencia.
 
@@ -74,6 +74,8 @@ El track pide cuidar qué datos ve cada parte. Los permisos se aplican en la API
 
 ## Estado
 
-Funciona en producción: 6 roles (superadmin, admin, trabajador, cliente, maestro y arrendatario), reclamos con ID único, filtros, evidencia y criticidad, bandeja de aprobación, mantenimiento predictivo, mapa 3D de incidencias, urgencias con agenda de maestros, órdenes y cierre, chat con herramientas y límites de temas, finanzas, arriendos y cobros, métricas por rol y tareas programadas diarias. 56 tests automáticos: 37 del agente (reglas de garantía, procesamiento, límites de temas, respaldo del modelo y permisos de las herramientas del chat) y 19 de la API (urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions los corre en cada PR.
+Implementado: seis roles (superadmin, admin, trabajador, cliente, maestro y arrendatario), reclamos con ID, evidencia y criticidad, revisión humana, mantenimiento predictivo, mapa, agenda, órdenes y cierre, chat con herramientas y límites de temas, finanzas, arriendos, cobros y tareas programadas. La interfaz incluye tarjetas, anillos de garantías 10/5/3 con fechas DOM/CBR y tema/texto ajustables. Frontend, API y agente tienen pruebas automáticas y compilaciones definidas en [GitHub Actions](../.github/workflows/).
+
+El correo de acceso y un WhatsApp trial en inglés llegaron al destinatario de prueba; ese WhatsApp se envió directamente por la API de Twilio y no prueba confirmaciones automáticas de visitas. Twilio trial rechazó la llamada personalizada y crear una plantilla española; el español quedó pendiente por decisión del usuario. No se verificaron pagos reales. La demo local es simulada y el código de `dev-design` requiere su despliegue antes de atribuir sus mejoras a la URL pública. [Estado y límites de la demo](../README.md#experiencia-de-la-demo).
 
 **Próximos pasos:** integrar sensores reales (hoy son lecturas de ejemplo), recibir reclamos por correo y WhatsApp (hoy esos canales solo envían avisos) y validar los plazos y reglas de pago con el área legal de una inmobiliaria.

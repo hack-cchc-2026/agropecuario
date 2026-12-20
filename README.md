@@ -56,7 +56,7 @@ agent/      Agente Ruby (RubyLLM 2.2 + Google Gemini, gemini-3.5-flash-lite; tam
 supabase/   Migraciones de Postgres (esquema, datos demo, rol de la API, finanzas, agenda y arriendos) y bucket de fotos.
 ```
 
-Datos públicos de Chile que usa la API: feriados (api.boostr.cl), valor UF (mindicador.cl), permisos de edificación de Coquimbo (datos.gob.cl) y, si hay ticket, licitaciones de Mercado Público. Cada respuesta se guarda en la base para seguir funcionando si una API se cae. Las personas de la demo son ficticias.
+Datos públicos de Chile que usa la API: feriados (api.boostr.cl), valor UF (mindicador.cl), permisos de edificación de Coquimbo (datos.gob.cl) y, si hay ticket, licitaciones de Mercado Público. Cada respuesta se guarda en la base para seguir funcionando si una API se cae. Las cuentas `@demo.cl` del simulador son ficticias; la plataforma también admite cuentas reales.
 
 Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json](vercel.json)): `frontend` (Vite), `api` (contenedor Java) y `agente` (contenedor Ruby). La base de datos y las fotos están en **Supabase** (Postgres + Storage).
 
@@ -71,6 +71,28 @@ Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json
 - **Límites del agente en código.** Los temas ajenos a la inmobiliaria (salud, programación, política) se bloquean antes de llamar al modelo. Lo simple va a un modelo barato (`gemini-3.5-flash-lite`) y lo complejo o urgente a uno más capaz (`gemini-3.5-flash`), con vuelta al barato si falla o no responde en 35 segundos, sin repetir un reclamo ya registrado ([agent/lib/agro/limites.rb](agent/lib/agro/limites.rb)).
 - **El agente también actúa sin que nadie lo llame.** Dos tareas programadas en [vercel.json](vercel.json) (Vercel Schedules) llaman a `POST /api/tareas/{tarea}`, protegido con `CRON_SECRET`: la diaria actualiza feriados y UF, genera los cobros del mes, envía recordatorios y corre la revisión de mantenimiento; la de visitas libera las propuestas vencidas y ofrece el siguiente bloque disponible. Las visitas realizadas se cierran manualmente.
 - **Una sola plataforma de despliegue.** Partimos con Terraform sobre AWS (S3, CloudFront, Cognito, EventBridge). Para el plazo de la hackathon lo descartamos y movimos todo a Vercel + Supabase: un despliegue atómico de los tres servicios, previews por rama y sin infraestructura que mantener. El código de AWS se eliminó del repositorio.
+
+## Experiencia de la demo
+
+- **Visitas fáciles de entender:** tarjetas que explican quién irá a la casa, cuándo y para qué; respuestas de Llavi, indicadores y cargos agrupados en tarjetas.
+- **Apariencia integrada:** tema claro/oscuro y controles A−, A+ y Restablecer, con texto entre 90 y 150 %. Las preferencias se conservan en el navegador. La interfaz se comprobó a 375 px con texto al 150 %.
+- **Garantías visuales:** anillos de 10 años para estructura, 5 para instalaciones y 3 para terminaciones. Recepción definitiva DOM inicia 10/5; inscripción CBR inicia 3. Si falta la fecha, no se inventa un porcentaje ni un vencimiento.
+- **Llavi accesible:** se conservan su video y transcripción. La visita incluye un MP3 de ejemplo con texto: escucharlo no llama a un teléfono, no envía avisos ni confirma la visita.
+
+### Avisos: qué se comprobó el 20 de diciembre de 2026
+
+| Canal | Resultado real y límite para presentar la demo |
+|---|---|
+| Correo | Resend aceptó un correo de acceso y el destinatario confirmó que llegó a su bandeja. El correo de la visita de prueba fue aceptado, sin recepción confirmada por separado. |
+| WhatsApp | Una plantilla trial predefinida en inglés se envió directamente por la API de Twilio: estado `delivered` y recepción confirmada por el destinatario. No es todavía una confirmación automática con los datos de la visita de PostLlave. |
+| Llamada | Twilio rechazó la llamada personalizada por restricciones trial. No hubo llamada real ni respuesta de teclado comprobada; mostrar el ejemplo de audio, identificado como demostración. |
+| Pagos | No se ejecutó ni verificó un pago real. El modo local simula los pagos. |
+
+La plantilla de WhatsApp en español se intentó crear, pero Twilio exige habilitar una cuenta de pago; el usuario decidió dejarla pendiente. La API actual envía WhatsApp con `Body`: todavía requiere adaptar el envío a una plantilla aprobada con `ContentSid` y sus variables. No basta con configurar las credenciales. Las respuestas 1/2 corresponden al flujo de llamada, no a la plantilla genérica de WhatsApp. La visita ficticia de prueba se canceló; no hay una reparación real asociada.
+
+### Despliegue de estas mejoras
+
+El código está en `dev-design`; eso no garantiza que la URL pública ya sirva esa rama. Desplegar frontend, API y agente juntos. Aplicar las migraciones pendientes en orden, incluida `20261220000014_conserva_asignaciones_y_fechas.sql`; la política de `20261220000015_permite_enlaces_desde_api.sql` ya se aplicó en producción para que solo `api_garantia` cree enlaces, sin abrir acceso público ni desactivar RLS. Más detalles en [la guía breve](docs/demo.md).
 
 ## Demo local en modo simulado
 
