@@ -3,6 +3,7 @@ import { api } from '../../api/client.js';
 import { pasoVisita, visitasActivas } from '../../lib/flujoReclamo.js';
 import { diaLargo } from '../../lib/formato.js';
 import { useCarga } from '../../lib/useCarga.js';
+import VisitaClara from '../../components/VisitaClara.jsx';
 import {
   Categoria, Criticidad, Estado, GuiaManual, Insignia, Pagina, Prioridad, fechaCorta,
 } from '../../components/ui.jsx';
@@ -47,18 +48,26 @@ export default function MisSolicitudes() {
   const porReclamo = visitasActivas(visitas.datos || []);
 
   return (
-    <Pagina titulo="Mis solicitudes">
+    <Pagina titulo="¿Qué pasa con tu casa?" subtitulo="Cuéntanos qué falla. Aquí te avisamos cómo va la ayuda.">
+      {!reclamo && <div className="inicio-ayuda">
+        <Link className="boton" to="/reportar">Algo se rompió en mi casa</Link>
+        <Link className="boton secundario" to="/agendar">Ver y confirmar mi visita</Link>
+      </div>}
+      {!reclamo && visitas.datos?.filter((v) => ['propuesta', 'agendada'].includes(v.estado) && new Date(`${v.fecha}T${v.hora}`) > new Date()).slice(0, 1).map((v) => (
+        <div className="inicio-proxima" key={v.id}><VisitaClara visita={v} /><Link className="boton" to="/agendar">Ver llamada y responder</Link></div>
+      ))}
       <Estado cargando={cargando} error={error} reintentar={recargar} vacio={datos?.length === 0 && 'Aún no has reportado problemas.'}>
         <div className="pila">
           {datos?.filter((s) => !reclamo || s.id === reclamo).map((s) => {
             const criticidad = s.criticidad || s.resumen?.criticidad;
             const prioridad = s.prioridad || s.resumen?.prioridad;
             const guiaManual = s.guiaManual || s.resumen?.guiaManual;
+            const guiaUrgente = guiaManual?.requiereEmergencia || criticidad === 'urgente';
             const visita = porReclamo.get(s.id);
             const paso = visita && pasoVisita(visita);
             const coberturaPendiente = s.estado === 'pendiente_aprobacion' || s.estadoDecision === 'pendiente';
             return (
-              <article key={s.id} className={`tarjeta ${criticidad ? `fila-${criticidad}` : ''}`}>
+              <article key={s.id} className={`tarjeta solicitud-clara ${criticidad ? `fila-${criticidad}` : ''}`}>
                 <div className="fila-espaciada">
                   <span className="sutil">Reclamo <span className="mono">{s.id}</span> · {fechaCorta(s.creadaEn)}</span>
                   <div className="acciones">
@@ -77,8 +86,11 @@ export default function MisSolicitudes() {
                     <p><strong>Cobertura en revisión.</strong> {EXPLICACION.pendiente_aprobacion}</p>
                   )}
                 </div>
-                {s.resumen && <Resumen r={s.resumen} />}
-                <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía del manual para tu vivienda" />
+                {guiaUrgente && <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Qué hacer ahora por tu seguridad" />}
+                {(s.resumen || (!guiaUrgente && guiaManual)) && <details className="detalle-ayuda"><summary>Por qué tomamos esta decisión y qué dice el manual</summary>
+                  {s.resumen && <Resumen r={s.resumen} />}
+                  {!guiaUrgente && <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía del manual para tu vivienda" />}
+                </details>}
               </article>
             );
           })}

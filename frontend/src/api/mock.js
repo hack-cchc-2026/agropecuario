@@ -6,6 +6,7 @@ import { USUARIOS_DEMO, arrendatarioIdMock, cuentasMock } from './usuarios-demo.
 import { rutaAgenda, visitaParaOrden } from './mockAgenda.js';
 import { rutaNegocio } from './mockNegocio.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
+import { diaLargo } from '../lib/formato.js';
 
 const CLAVE = 'agro.mock.v2';
 const ORDEN_CRIT = { urgente: 0, moderada: 1, leve: 2 };
@@ -25,6 +26,9 @@ function semilla() {
   diaVisitaDemo.setDate(diaVisitaDemo.getDate() - (diaSemana === 1 ? 3 : diaSemana === 0 ? 2 : 1));
   const fechaVisitaDemo = `${diaVisitaDemo.getFullYear()}-${String(diaVisitaDemo.getMonth() + 1).padStart(2, '0')}-${String(diaVisitaDemo.getDate()).padStart(2, '0')}`;
   const descripcionVisitaDemo = 'Ventana del dormitorio no cierra bien.';
+  const proximaVisita = new Date();
+  do { proximaVisita.setDate(proximaVisita.getDate() + 1); } while ([0, 6].includes(proximaVisita.getDay()));
+  const fechaProxima = `${proximaVisita.getFullYear()}-${String(proximaVisita.getMonth() + 1).padStart(2, '0')}-${String(proximaVisita.getDate()).padStart(2, '0')}`;
   const diagnosticoVisitaDemo = 'Ajuste de carro y cierre de ventana de aluminio.';
   const viviendas = [
     {
@@ -72,6 +76,11 @@ function semilla() {
       id: 'sol-000', viviendaId: 'viv-504', viviendaCodigo: 'Torre A - 504', estado: 'agendada',
       descripcion: descripcionVisitaDemo, fotoKey: null, disponibilidad: 'Tardes',
       creadaEn: masDias(-4), decisionId: 'dec-000', ordenId: 'ord-002',
+    },
+    {
+      id: 'sol-demo-cano', viviendaId: 'viv-504', viviendaCodigo: 'Torre A - 504', estado: 'agendada',
+      descripcion: 'Revisar y reparar el caño que gotea bajo el lavaplatos.', disponibilidad: 'Mañana',
+      creadaEn: ahora(), decisionId: null, ordenId: null,
     },
   ];
 
@@ -212,6 +221,12 @@ function semilla() {
     fecha: fechaVisitaDemo, hora: '15:00', estado: 'agendada', confirmacionCliente: 'confirmada',
     direccion: viviendas[0].direccion, unidad: viviendas[0].codigo, viviendaCodigo: viviendas[0].codigo,
     descripcion: descripcionVisitaDemo, creadaEn: masDias(-4),
+  }, {
+    id: 'vis-demo-cano', solicitudId: 'sol-demo-cano', viviendaId: viviendas[0].id, clienteId: 'u-cliente',
+    cliente: viviendas[0].propietario, maestroId: maestro.id, maestro: maestro.nombre, especialidad: maestro.especialidad,
+    fecha: fechaProxima, hora: '09:00', estado: 'agendada', confirmacionCliente: 'pendiente',
+    direccion: viviendas[0].direccion, unidad: viviendas[0].codigo, viviendaCodigo: viviendas[0].codigo,
+    descripcion: 'Revisar y reparar el caño que gotea bajo el lavaplatos.', creadaEn: ahora(),
   }];
 
   return { viviendas, solicitudes, decisiones, ordenes, visitas, alertas, lecturas, mantenciones, manual, proveedores, config, correcciones: [] };
@@ -539,9 +554,19 @@ export async function mockFetch(method, path, body) {
     return res(db.config);
   }
   if (ruta === '/agente/chat' && method === 'POST') {
+    const pregunta = body?.mensajes?.at(-1)?.texto || '';
+    if (/visita|maestro|cu[aá]ndo|viene/i.test(pregunta)) {
+      const soloUrgentes = /urgent|urgencia/i.test(pregunta);
+      const visitas = rutaAgenda(db, u, 'GET', '/visitas', {}, undefined, guardar)
+        .filter((v) => ['propuesta', 'agendada'].includes(v.estado) && new Date(`${v.fecha}T${v.hora}`) > new Date()
+          && (!soloUrgentes || v.urgente));
+      return res({ texto: visitas.length ? visitas.map((v) => `### Tu visita\n${v.maestro} tiene una visita ${v.estado === 'propuesta' ? 'propuesta' : 'agendada'} el ${diaLargo(v.fecha)} a las ${v.hora}.\n### Para qué va\n${v.descripcion || v.notas || 'Revisar el problema que reportaste.'}\n### Qué sigue\n${v.confirmacionCliente === 'confirmada' ? 'Ya confirmaste la hora.' : v.confirmacionCliente === 'rechazada' ? 'Pediste otra hora. Espera una nueva propuesta.' : 'En Mis visitas puedes escuchar la llamada de ejemplo y confirmar o pedir otra hora.'}`).join('\n\n')
+        + '\n\n### Modo demostración\nEstos son datos de este navegador, no una respuesta del agente de Vercel.'
+        : soloUrgentes ? '### Sin visitas urgentes\nNo hay visitas urgentes futuras visibles en esta cuenta.\n### Qué sigue\nRevisa la agenda para coordinar las demás visitas.\n### Modo demostración\nDatos de este navegador.'
+          : '### Sin próximas visitas\nNo tienes visitas futuras en esta cuenta.\n### Qué sigue\nSi algo se rompió, usa Reportar un problema. El equipo de ayuda buscará una hora.\n### Modo demostración\nDatos de este navegador.', herramientas: ['ver_visitas'] });
+    }
     return res({
-      texto: 'Estás en el modo demostración sin servidor: aquí el agente no conversa. '
-        + 'En este modo el formulario y la agenda permiten simular el flujo completo.',
+      texto: '### Te ayudo paso a paso\nSi algo se rompió en tu casa, abre Reportar un problema y cuéntanos qué pasó.\n### Qué sigue\nEn Mis visitas verás quién va, cuándo y podrás confirmar la hora.\n### Modo demostración\nEsta respuesta es un ejemplo local. En Vercel responde el agente conectado; aquí no se registra un problema desde el chat.',
       herramientas: [],
     });
   }

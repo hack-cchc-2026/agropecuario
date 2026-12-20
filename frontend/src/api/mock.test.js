@@ -231,3 +231,57 @@ test('una visita cuya hora pasó no promete que el maestro aún acudirá', () =>
   assert.equal(pasoVisita({ estado: 'realizada', fecha: '2020-01-01', hora: '09:00' }).estado, 'Visita realizada');
   reiniciarMock();
 });
+
+test('la llamada demo deja evidencia sin confirmar y cada residente solo ve sus avisos', async () => {
+  entrar('trabajador');
+  const v = (await get('/visitas')).find((x) => x.id === 'vis-demo-cano');
+  assert.equal(v.confirmacionCliente, 'pendiente');
+  const llamada = await post(`/visitas/${v.id}/llamar`);
+  assert.equal(llamada.modo, 'simulado');
+  assert.equal((await get('/visitas')).find((x) => x.id === v.id).confirmacionCliente, 'pendiente');
+  entrar('cliente');
+  const n = (await get('/notificaciones')).find((x) => x.id === llamada.notificacionId);
+  assert.equal(n.estado, 'simulada');
+  assert.equal(n.visitaId, v.id);
+  entrar('arrendatario');
+  assert.equal((await get('/notificaciones')).length, 0);
+  await assert.rejects(post(`/visitas/${v.id}/respuesta`, { digito: '1' }), { status: 404 });
+});
+
+test('las teclas de confirmación guardan la respuesta y pedir otro horario no confirma', async () => {
+  entrar('cliente');
+  const id = 'vis-demo-cano';
+  let v = await post(`/visitas/${id}/respuesta`, { digito: '2' });
+  assert.equal(v.confirmacionCliente, 'rechazada');
+  assert.equal(pasoVisita(v).estado, 'Cambio solicitado');
+  assert.equal((await get('/notificaciones'))[0].mensaje, 'Marcó 2: pide cambiar la hora');
+  v = await post(`/visitas/${id}/respuesta`, { digito: '1' });
+  assert.equal(v.confirmacionCliente, 'confirmada');
+  assert.equal((await get('/visitas')).find((x) => x.id === id).confirmacionCliente, 'confirmada');
+  assert.equal((await get('/notificaciones'))[0].estado, 'respondida');
+});
+
+test('el chat demo consulta solo visitas de su cuenta y no inventa visitas para otra', async () => {
+  entrar('cliente');
+  const mensajes = [{ rol: 'usuario', texto: '¿Cuándo viene el maestro?' }];
+  const respuesta = await post('/agente/chat', { mensajes });
+  assert.match(respuesta.texto, /Luis Araya/);
+  assert.match(respuesta.texto, /caño/);
+  assert.match(respuesta.texto, /Modo demostración/);
+  entrar('arrendatario');
+  assert.doesNotMatch((await post('/agente/chat', { mensajes })).texto, /Luis Araya|caño/);
+});
+
+test('la consulta de visitas urgentes no incluye visitas normales', async () => {
+  entrar('trabajador');
+  const mensajes = [{ rol: 'usuario', texto: '¿Qué visitas urgentes hay?' }];
+  const sinUrgentes = await post('/agente/chat', { mensajes });
+  assert.match(sinUrgentes.texto, /Sin visitas urgentes/);
+  assert.doesNotMatch(sinUrgentes.texto, /caño|Luis Araya/);
+  const db = JSON.parse(localStorage.getItem('agro.mock.v2'));
+  db.visitas.find((v) => v.id === 'vis-demo-cano').urgente = true;
+  localStorage.setItem('agro.mock.v2', JSON.stringify(db));
+  const conUrgente = await post('/agente/chat', { mensajes });
+  assert.match(conUrgente.texto, /caño/);
+  assert.doesNotMatch(conUrgente.texto, /ventana/);
+});
