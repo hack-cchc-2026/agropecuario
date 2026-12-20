@@ -455,6 +455,12 @@ export async function mockFetch(method, path, body) {
         id: uid('sol'), ...body, viviendaId: viv.id, viviendaCodigo: viv.codigo, viviendaDireccion: viv.direccion,
         estado: 'recibida', creadaEn: ahora(), decisionId: null, ordenId: null,
       };
+      // Ventana posible de visita (el primer bloque libre de cualquier maestro); postventa confirma la hora exacta
+      const libres = rutaAgenda(db, u, 'GET', '/agenda/bloques', { dias: 5 }, undefined, guardar)?.bloques || [];
+      if (libres[0]) {
+        const fin = libres.find((x) => x.fecha === libres[0].fecha && x.hora > libres[0].hora)?.hora || libres[0].hora;
+        sol.propuestaVisita = { desde: `${libres[0].fecha} ${libres[0].hora}`, hasta: `${libres[0].fecha} ${fin}`, maestro: libres[0].maestro };
+      }
       db.solicitudes.unshift(sol);
       guardar(db);
       return res(sol);

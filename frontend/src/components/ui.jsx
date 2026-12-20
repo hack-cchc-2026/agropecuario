@@ -70,10 +70,10 @@ export function Confianza({ valor, umbral = 0.7 }) {
   );
 }
 
-export function Tarjeta({ titulo, children, className = '' }) {
+export function Tarjeta({ titulo, children, className = '', accion = null }) {
   return (
     <div className={`tarjeta ${className}`}>
-      {titulo && <h3>{titulo}</h3>}
+      {titulo && accion ? <div className="tarjeta-cabeza"><h3>{titulo}</h3>{accion}</div> : titulo && <h3>{titulo}</h3>}
       {children}
     </div>
   );

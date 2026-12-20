@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../../api/client.js';
+import { api, subirFoto } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
@@ -9,26 +9,16 @@ import { pasoVisita } from '../../lib/flujoReclamo.js';
 // Maestro: sus visitas (próximas e historial) y su disponibilidad semanal.
 export default function MiAgenda() {
   const { datos, error, cargando, recargar } = useCarga(() => api.visitas(), [], 30000);
-  const [notas, setNotas] = useState({});
-  const [fallo, setFallo] = useState(null);
-
-  const realizada = async (id) => {
-    setFallo(null);
-    try {
-      await api.visitaRealizada(id, notas[id] || undefined);
-      recargar();
-    } catch (e) {
-      setFallo(e.message);
-    }
-  };
+  const [abierta, setAbierta] = useState(null);
+  const [mensaje, setMensaje] = useState(null);
 
   const lista = datos || [];
   const proximas = lista.filter((v) => ['propuesta', 'agendada'].includes(v.estado));
   const historial = lista.filter((v) => ['realizada', 'cancelada'].includes(v.estado));
 
   return (
-    <Pagina titulo="Mis visitas" subtitulo="Después de la hora agendada puedes registrar la visita realizada. Postventa verifica la reparación y cierra la orden con una foto del trabajo terminado.">
-      {fallo && <p className="error" role="alert">{fallo}</p>}
+    <Pagina titulo="Mis visitas" subtitulo="Al terminar cada visita, ciérrala aquí: qué hiciste, fotos del trabajo y la foto del talonario firmado por el cliente. Si no había nadie o debes volver, se le ofrece otra hora.">
+      {mensaje && <p className="ok-texto" role="status">{mensaje}</p>}
       <Tarjeta titulo="Visitas pendientes de realizar">
         <Estado cargando={cargando} error={error} reintentar={recargar} vacio={proximas.length === 0 && 'No tienes visitas agendadas.'}>
           <ul className="lista-visitas">
@@ -46,19 +36,17 @@ export default function MiAgenda() {
                 <div className="acciones">
                   {v.urgente && <Etiqueta tono="mal">urgente</Etiqueta>}
                   <Etiqueta tono={TONO_VISITA[v.estado]}>{pasoVisita(v).estado}</Etiqueta>
-                  {v.estado === 'agendada' && new Date(`${v.fecha}T${v.hora}`) <= new Date() && (
-                    <>
-                      <input
-                        className="nota-corta"
-                        placeholder="Qué se hizo"
-                        aria-label="Notas de la visita"
-                        value={notas[v.id] || ''}
-                        onChange={(e) => setNotas({ ...notas, [v.id]: e.target.value })}
-                      />
-                      <button className="boton chico" onClick={() => realizada(v.id)}>Marcar realizada</button>
-                    </>
+                  {v.estado === 'agendada' && abierta !== v.id && (
+                    <button className="boton chico" onClick={() => { setAbierta(v.id); setMensaje(null); }}>Cerrar visita</button>
                   )}
                 </div>
+                {abierta === v.id && (
+                  <CierreVisita
+                    visita={v}
+                    alCancelar={() => setAbierta(null)}
+                    alCerrar={(texto) => { setAbierta(null); setMensaje(texto); recargar(); }}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -70,14 +58,14 @@ export default function MiAgenda() {
       {historial.length > 0 && (
         <Tarjeta titulo="Historial">
           <table className="tabla">
-            <thead><tr><th>Fecha</th><th>Dirección</th><th>Estado</th><th>Notas</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Dirección</th><th>Estado</th><th>Informe</th></tr></thead>
             <tbody>
               {historial.map((v) => (
                 <tr key={v.id}>
                   <td>{diaLargo(v.fecha)} {v.hora}</td>
                   <td>{v.direccion} {v.unidad}</td>
                   <td><Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado}</Etiqueta></td>
-                  <td className="sutil">{v.notas || '—'}</td>
+                  <td className="sutil">{v.informe || v.notas || '—'}{v.firmaKey ? ' · talonario firmado' : ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,6 +73,86 @@ export default function MiAgenda() {
         </Tarjeta>
       )}
     </Pagina>
+  );
+}
+
+const RESULTADOS = [
+  ['terminada', 'Trabajo terminado'],
+  ['ausente', 'No había nadie'],
+  ['reagendar', 'Debo volver'],
+];
+
+// Cierre en terreno: resultado, informe, fotos del trabajo y foto del talonario firmado.
+function CierreVisita({ visita, alCancelar, alCerrar }) {
+  const [resultado, setResultado] = useState('terminada');
+  const [informe, setInforme] = useState('');
+  const [fotos, setFotos] = useState([]);
+  const [firma, setFirma] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState(null);
+  const vista = (f) => URL.createObjectURL(f);
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    setError(null);
+    if (informe.trim().length < 5) return setError('Escribe qué hiciste (al menos 5 caracteres).');
+    if (resultado === 'terminada' && !firma) return setError('Falta la foto del talonario firmado por el cliente.');
+    setEnviando(true);
+    try {
+      const evidencia = [];
+      for (const f of fotos.slice(0, 6)) evidencia.push(await subirFoto(f));
+      const firmaKey = resultado === 'terminada' ? await subirFoto(firma) : undefined;
+      const r = await api.cerrarVisita(visita.id, { resultado, informe: informe.trim(), evidencia, firmaKey });
+      alCerrar(resultado === 'terminada'
+        ? 'Visita cerrada. Postventa y el cliente recibieron el respaldo.'
+        : r?.id && r.id !== visita.id
+          ? `Listo. Se le ofreció al cliente una nueva hora: ${diaLargo(r.fecha)} a las ${r.hora}.`
+          : 'Listo. Postventa buscará una nueva hora con el cliente.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <form noValidate className="cierre-visita formulario" onSubmit={enviar} aria-label={`Cerrar visita del ${diaLargo(visita.fecha)}`}>
+      <div className="cierre-opciones" role="radiogroup" aria-label="Resultado de la visita">
+        {RESULTADOS.map(([valor, texto]) => (
+          <button
+            key={valor}
+            type="button"
+            role="radio"
+            aria-checked={resultado === valor}
+            className={`boton chico ${resultado === valor ? '' : 'secundario'}`}
+            onClick={() => setResultado(valor)}
+          >
+            {texto}
+          </button>
+        ))}
+      </div>
+      <label>
+        {resultado === 'terminada' ? 'Qué hiciste' : resultado === 'ausente' ? 'Qué pasó (ej.: toqué el timbre y llamé, nadie respondió)' : 'Por qué debes volver'}
+        <textarea rows={3} value={informe} onChange={(e) => setInforme(e.target.value)} maxLength={2000} />
+      </label>
+      <label>
+        Fotos del trabajo (hasta 6)
+        <input type="file" accept="image/*" capture="environment" multiple onChange={(e) => setFotos([...e.target.files].slice(0, 6))} />
+      </label>
+      {fotos.length > 0 && <div className="cierre-fotos">{fotos.map((f) => <img key={f.name + f.size} src={vista(f)} alt={`Foto ${f.name}`} />)}</div>}
+      {resultado === 'terminada' && (
+        <label>
+          Foto del talonario firmado por el cliente
+          <input type="file" accept="image/*" capture="environment" onChange={(e) => setFirma(e.target.files[0] || null)} />
+        </label>
+      )}
+      {firma && resultado === 'terminada' && <div className="cierre-fotos"><img src={vista(firma)} alt="Talonario firmado" /></div>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="acciones">
+        <button className="boton" disabled={enviando}>{enviando ? 'Enviando…' : 'Guardar cierre'}</button>
+        <button type="button" className="boton secundario" onClick={alCancelar}>Volver</button>
+      </div>
+    </form>
   );
 }
 

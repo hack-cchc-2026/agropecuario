@@ -693,3 +693,39 @@ textarea { min-height: 80px; resize: vertical; }
 .sin-vivienda { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border-radius: 16px; background: var(--acento-suave); }
 .sin-vivienda img { border-radius: 14px; background: var(--noche); flex: none; }
 .sin-vivienda p { margin: 4px 0 0; }
+
+/* Agenda de postventa: reclamo → maestro → día → hora */
+.tarjeta-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tarjeta-cabeza h3 { margin: 0; }
+.cola-grupo { margin-top: 14px; }
+.cola-grupo h4 { margin: 0 0 8px; font-size: 0.95rem; }
+.cola-urgente h4 { color: var(--mal); }
+.cola-reclamos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cola-item { width: 100%; text-align: left; display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; transition: border-color 150ms ease, transform 160ms var(--ease-out); }
+.cola-urgente .cola-item { border-left: 4px solid var(--mal); }
+.cola-moderada .cola-item { border-left: 4px solid var(--aviso); }
+.cola-item:active { transform: scale(0.99); }
+.cola-item.elegido { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento-suave); }
+.cola-cabeza { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cola-texto { line-height: 1.4; }
+.insignia-nueva, .insignia-reco { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--info-suave); color: var(--info); }
+.insignia-reco { background: var(--ok-suave); color: var(--ok); }
+.recomendacion { padding: 10px 12px; border-radius: var(--radio); background: var(--ok-suave); margin: 0 0 12px; }
+.maestros-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.maestro-tarjeta { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 12px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
+.maestro-tarjeta:active { transform: scale(0.98); }
+.maestro-tarjeta.elegido { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento-suave); }
+.maestro-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--acento-suave); color: var(--acento); font-weight: 700; }
+.maestro-nombre { font-weight: 600; }
+.dias-fila, .horas-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.horas-fila { margin-top: 14px; }
+.dia-boton { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; }
+.dia-boton.elegido { background: var(--texto); color: var(--superficie); border-color: var(--texto); }
+.dia-boton.elegido .sutil { color: inherit; opacity: 0.75; }
+.horas-fila .bloque { min-width: 88px; min-height: 44px; }
+/* Cierre de visita del maestro */
+.cierre-visita { display: grid; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--borde); }
+.cierre-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.cierre-fotos { display: flex; flex-wrap: wrap; gap: 8px; }
+.cierre-fotos img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radio); border: 1px solid var(--borde); }
+.ventana-propuesta { padding: 10px 12px; border-radius: var(--radio); background: var(--info-suave); }
