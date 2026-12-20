@@ -1,3 +1,4 @@
+import { diaLargo } from '../../lib/formato.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, subirFoto } from '../../api/client.js';
@@ -121,7 +122,9 @@ function FormularioReclamo({ alGuardar }) {
   };
 
   if (guardado) {
-    const { urgencia, id } = guardado;
+    const { urgencia, id, propuestaVisita } = guardado;
+    const [fd, hd] = (propuestaVisita?.desde || '').split(' ');
+    const [, hh] = (propuestaVisita?.hasta || '').split(' ');
     return (
       <Pagina titulo={urgencia ? 'Reclamo urgente registrado' : 'Reclamo recibido'}>
         <Tarjeta className="urgencia-resultado">
@@ -132,6 +135,11 @@ function FormularioReclamo({ alGuardar }) {
             <p className="sutil">
               Visita propuesta: {urgencia.visita.fecha} a las {urgencia.visita.hora} · {urgencia.visita.maestro} ({urgencia.visita.especialidad}).
               Revisa en Mis visitas quién debe confirmar.
+            </p>
+          )}
+          {!urgencia && fd && (
+            <p className="ventana-propuesta">
+              <strong>Visita posible: {diaLargo(fd)}, entre {hd} y {hh}.</strong> Postventa te confirmará la hora exacta y el maestro. Podrás aceptarla en Mis visitas.
             </p>
           )}
           <div className="acciones">

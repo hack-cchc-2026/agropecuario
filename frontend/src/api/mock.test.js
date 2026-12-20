@@ -327,3 +327,21 @@ test('registrar CBR no permite aprobar un rechazo calculado sin fecha: exige cor
   assert.equal(d.cubierta, true);
   assert.notEqual((await get('/solicitudes')).find((s) => s.id === d.solicitudId).estado, 'rechazada');
 });
+
+test('agenda nueva: recomienda maestro, marca revisada y el maestro cierra con talonario o reofrece hora', async () => {
+  entrar('trabajador');
+  const sol = (await get('/solicitudes')).find((s) => s.requiereVisita !== false && !['cerrada', 'rechazada'].includes(s.estado));
+  const r = await get(`/agenda/recomendacion?solicitudId=${sol.id}`);
+  assert.ok(r.maestroId && r.fecha && r.hora && r.motivo);
+  await post(`/solicitudes/${sol.id}/revisada`);
+  assert.ok((await get('/solicitudes')).find((s) => s.id === sol.id).revisadaEn);
+  const v = await post('/visitas', { maestroId: r.maestroId, fecha: r.fecha, hora: r.hora,
+    direccion: 'Calle 1', unidad: 'Depto 1', telefono: '+56911111111', solicitudId: sol.id });
+  sessionStorage.setItem('agro.usuario', JSON.stringify(cuentasMock().find((u) => u.id === r.maestroId)));
+  await assert.rejects(post(`/visitas/${v.id}/cierre`, { resultado: 'terminada', informe: 'Cambié la llave' }), { status: 400 });
+  const nueva = await post(`/visitas/${v.id}/cierre`, { resultado: 'ausente', informe: 'Nadie abrió la puerta' });
+  assert.notEqual(nueva.id, v.id);
+  assert.equal(nueva.estado, 'propuesta');
+  const cerrada = await post(`/visitas/${nueva.id}/cierre`, { resultado: 'terminada', informe: 'Cambié la llave', firmaKey: 'solicitudes/x/firma.jpg' });
+  assert.equal(cerrada.estado, 'realizada');
+});

@@ -47,6 +47,11 @@ function bloquesLibres(db, { dias, maestroId, desde }, excluirId = null) {
 
 export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   const [, area, id, accion] = ruta.split('/');
+  if (area === 'solicitudes' && accion === 'revisada' && method === 'POST') {
+    const sol = db.solicitudes.find((s) => s.id === id);
+    if (sol) { sol.revisadaEn ??= new Date().toISOString(); guardar(db); }
+    return { ok: true };
+  }
   if (!['agenda', 'visitas', 'maestros', 'avisos', 'notificaciones'].includes(area)) return undefined;
   db.visitas ??= [];
   const postventa = ['trabajador', 'superadmin'].includes(u?.rol);
@@ -86,6 +91,21 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   };
 
   if (ruta === '/agenda/bloques' && method === 'GET') return { bloques: bloquesLibres(db, q) };
+  if (ruta === '/agenda/recomendacion' && method === 'GET') {
+    requierePostventa();
+    const sol = db.solicitudes.find((s) => s.id === q.solicitudId);
+    if (!sol) fallo(404, 'Reclamo no encontrado');
+    const t = (sol.descripcion || '').toLowerCase();
+    const clave = /luz|enchufe|electric|tablero|corto/.test(t) ? 'electric' : /agua|fuga|gote|llave|calefont|ducha|baño|wc/.test(t) ? 'gasfit' : 'terminac';
+    const preferidos = maestros().filter((m) => (m.especialidad || '').toLowerCase().includes(clave)).map((m) => m.id);
+    for (const id of preferidos) {
+      const b = bloquesLibres(db, { dias: 10, maestroId: id })[0];
+      if (b) return { ...b, motivo: 'Especialidad que calza con el reclamo y su hora libre más próxima.' };
+    }
+    const b = bloquesLibres(db, { dias: 10 })[0];
+    if (!b) fallo(409, 'No quedan bloques libres en los próximos días');
+    return { ...b, motivo: 'Primer maestro con hora libre.' };
+  }
   if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulado', whatsapp: 'simulado', sms: 'simulado', email: 'simulado' };
   if (ruta === '/notificaciones' && method === 'GET') return (db.notificaciones || []).filter((n) => postventa || u?.rol === 'admin' || n.usuarioId === u?.id);
   if (ruta === '/maestros' && method === 'GET') return maestros();
@@ -159,6 +179,26 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
       v.notas = body.observaciones || v.notas;
       // Registrar la visita no sustituye el cierre de la orden con foto.
       return guardarVisita(v);
+    }
+    case 'cierre': {
+      if (!postventa && u?.id !== v.maestroId) fallo(403, 'Solo el maestro de la visita o postventa');
+      if (!['terminada', 'ausente', 'reagendar'].includes(body.resultado)) fallo(400, 'Resultado inválido');
+      if (!body.informe || body.informe.trim().length < 5) fallo(400, 'Escribe qué se hizo (5 a 2000 caracteres)');
+      if (body.resultado === 'terminada' && !body.firmaKey) fallo(400, 'Falta la foto del talonario firmado por el cliente');
+      Object.assign(v, { resultado: body.resultado, informe: body.informe, evidencia: body.evidencia || [], firmaKey: body.firmaKey || null });
+      if (body.resultado === 'terminada') {
+        v.estado = 'realizada';
+        v.realizadaEn = new Date().toISOString();
+        return guardarVisita(v);
+      }
+      v.estado = 'cancelada';
+      const b = bloquesLibres(db, { dias: 10, maestroId: v.maestroId })
+        .find((x) => `${x.fecha}T${x.hora}` > `${v.fecha}T${v.hora}`);
+      if (!b) return guardarVisita(v);
+      const nueva = { ...v, ...b, id: crypto.randomUUID(), estado: 'propuesta', confirmacionCliente: 'pendiente',
+        resultado: null, informe: null, evidencia: [], firmaKey: null, creadaEn: new Date().toISOString() };
+      db.visitas.push(nueva);
+      return guardarVisita(nueva);
     }
     case 'llamar':
       if (!postventa && u?.rol !== 'admin' && !clienteVisita(v)) fallo(403, 'No puedes llamar para confirmar esta visita.');
