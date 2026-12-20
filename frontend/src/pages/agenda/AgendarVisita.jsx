@@ -6,6 +6,8 @@ import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, HORAS, ORDEN_PRIORIDAD, TONO_VISITA, diaLargo } from '../../lib/formato.js';
 import { pasoVisita, visitasActivas } from '../../lib/flujoReclamo.js';
+import VisitaClara from '../../components/VisitaClara.jsx';
+import LlamadaVisita from '../../components/LlamadaVisita.jsx';
 
 // Postventa agenda la visita a partir del reclamo triado por el agente (los urgentes primero).
 // El cliente o arrendatario no agenda: ve sus visitas y confirma o pide cambiar la hora.
@@ -100,11 +102,18 @@ function AgendaPorReclamo({ solicitudId }) {
       titulo={postventa ? 'Agendar visita' : 'Mis visitas'}
       subtitulo={postventa
         ? `Elige el reclamo (los urgentes van primero) y un bloque libre del maestro. ${sinVisita ? `${sinVisita} reclamo(s) no necesitan visita: el asistente ya le explicó al propietario qué hacer.` : ''}`
-        : 'Tu inmobiliaria agenda la visita según el horario que indicaste al reportar. Aquí la confirmas o pides cambiar la hora.'}
+        : 'Aquí ves quién irá a tu casa, qué día y para qué. Dinos si puedes recibirlo o necesitas otra hora.'}
     >
       {mensaje && <p className="ok-texto" role="status">{mensaje}</p>}
 
-      {proximas.length > 0 && (
+      {!postventa && proximas.length > 0 && <div className="visitas-tarjetas">{proximas.map((v) => (
+        <article className="visita-con-llamada" key={v.id}>
+          <VisitaClara visita={v} />
+          <LlamadaVisita visita={v} onCambio={visitas.recargar} />
+        </article>
+      ))}</div>}
+
+      {postventa && proximas.length > 0 && (
         <Tarjeta titulo="Visitas pendientes de realizar">
           <ul className="lista-visitas">
             {proximas.map((v) => (
@@ -138,7 +147,8 @@ function AgendaPorReclamo({ solicitudId }) {
       )}
       {!postventa && proximas.length === 0 && !visitas.cargando && !visitas.error && (
         <Tarjeta titulo="Sin visitas por ahora">
-          <p>Cuando reportes un problema que necesite un maestro, postventa te agendará la visita y te avisará por correo y WhatsApp.</p>
+          <p>Cuando tu problema necesite un maestro, el equipo de ayuda buscará una hora. Aquí podrás verla y confirmarla.</p>
+          <Link className="boton" to="/reportar">Contar un problema en mi casa</Link>
         </Tarjeta>
       )}
 

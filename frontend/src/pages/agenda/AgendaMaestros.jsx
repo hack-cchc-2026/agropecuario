@@ -6,6 +6,7 @@ import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, TONO_VISITA, diaLargo } from '../../lib/formato.js';
 import { pasoVisita } from '../../lib/flujoReclamo.js';
 import { Disponibilidad } from '../maestro/MiAgenda.jsx';
+import LlamadaVisita from '../../components/LlamadaVisita.jsx';
 
 // Trabajador de postventa: agenda de los 3 maestros. Las urgencias que propone el asistente
 // quedan "por confirmar": el trabajador tiene la última palabra (confirma o reasigna).
@@ -95,7 +96,6 @@ export default function AgendaMaestros() {
                       {['propuesta', 'agendada'].includes(v.estado) && (
                         <>
                           <button className="boton chico secundario" onClick={() => setReasignando(reasignando === v.id ? null : v.id)}>Reasignar</button>
-                          {v.estado === 'agendada' && <button className="boton chico secundario" onClick={() => accion(() => api.llamarCliente(v.id), 'Solicitud de llamada registrada. El cliente puede confirmar marcando 1.')}>Llamar</button>}
                           <button className="boton chico peligro" onClick={() => accion(() => api.cancelarVisita(v.id, 'Cancelada por postventa'))}>Cancelar</button>
                         </>
                       )}
@@ -103,6 +103,7 @@ export default function AgendaMaestros() {
                         <button className="boton chico secundario" onClick={() => accion(() => api.visitaRealizada(v.id))}>Realizada</button>
                       )}
                     </div>
+                    {v.estado === 'agendada' && <LlamadaVisita visita={v} postventa />}
                     {reasignando === v.id && (
                       <Reasignar visita={v} onListo={() => { setReasignando(null); recargar(); }} onError={setFallo} />
                     )}

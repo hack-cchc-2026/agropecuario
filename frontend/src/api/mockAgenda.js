@@ -56,6 +56,13 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   const visibles = (v) => postventa || u?.rol === 'admin' || u?.id === v.maestroId || clienteVisita(v);
   const requierePostventa = () => { if (!postventa) fallo(403, 'Postventa coordina la visita.'); };
   const guardarVisita = (v) => { guardar(db); return v; };
+  const registrarLlamada = (v, estado, asunto, mensaje) => {
+    const n = { id: crypto.randomUUID(), canal: 'llamada', usuarioId: v.clienteId, visitaId: v.id,
+      asunto, mensaje, estado, proveedor: 'demo', creadaEn: new Date().toISOString() };
+    db.notificaciones = [n, ...(db.notificaciones || [])];
+    guardar(db);
+    return n;
+  };
   const sincronizarOrden = (v) => {
     const orden = db.ordenes.find((o) => o.solicitudId === v.solicitudId);
     if (!orden || !['asignada', 'agendada'].includes(orden.estado)) return;
@@ -80,7 +87,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
 
   if (ruta === '/agenda/bloques' && method === 'GET') return { bloques: bloquesLibres(db, q) };
   if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulado', whatsapp: 'simulado', sms: 'simulado', email: 'simulado' };
-  if (ruta === '/notificaciones' && method === 'GET') return [];
+  if (ruta === '/notificaciones' && method === 'GET') return (db.notificaciones || []).filter((n) => postventa || u?.rol === 'admin' || n.usuarioId === u?.id);
   if (ruta === '/maestros' && method === 'GET') return maestros();
   if (area === 'maestros' && accion === 'disponibilidad') {
     if (!postventa && u?.id !== id) fallo(403, 'No puedes cambiar la disponibilidad de otro maestro.');
@@ -132,6 +139,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
       if (!['1', '2'].includes(body.digito)) fallo(400, 'Respuesta inválida.');
       v.confirmacionCliente = body.digito === '1' ? 'confirmada' : 'rechazada';
       if (body.digito === '1') confirmar(v);
+      registrarLlamada(v, 'respondida', 'Respuesta a la llamada', body.digito === '1' ? 'Marcó 1: confirma la visita' : 'Marcó 2: pide cambiar la hora');
       return guardarVisita(v);
     case 'reasignar':
       requierePostventa();
@@ -155,7 +163,8 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
     case 'llamar':
       requierePostventa();
       if (v.estado !== 'agendada') fallo(409, 'Solo se confirma por llamada una visita agendada.');
-      return { modo: 'simulada' };
+      const n = registrarLlamada(v, 'simulada', 'Confirmación de visita', `Visita de ${v.maestro} el ${v.fecha} a las ${v.hora}. Marca 1 para confirmar o 2 para pedir otra hora. No se llamó a un teléfono.`);
+      return { modo: 'simulado', notificacionId: n.id };
     default:
       return undefined;
   }

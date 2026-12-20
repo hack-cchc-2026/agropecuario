@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import RespuestaAgente from './RespuestaAgente.jsx';
 
 const DESCRIPCION = {
   superadmin: 'Tú defines cómo trabajo: lo que escribas en mis instrucciones se suma a mis reglas.',
   admin: 'Pregúntame por los indicadores o por el manual. Tú decides quién tiene acceso.',
   trabajador: 'Pregúntame qué atender primero. Veo los reclamos, las visitas y las alertas que tú puedes ver.',
-  cliente: 'Hola, cuéntame qué falla en tu casa. Registro el reclamo, reviso tu garantía y te muestro tus visitas. Postventa coordina la hora.',
-  arrendatario: 'Hola, cuéntame qué falla en la casa. Registro el reclamo y te muestro tus visitas. Postventa coordina la hora.',
+  cliente: 'Soy Llavi. Cuéntame qué se rompió en tu casa. Te ayudo a avisar y a saber quién irá y cuándo.',
+  arrendatario: 'Soy Llavi. Si algo falla en tu casa, cuéntamelo. Te ayudo a avisar y a seguir la reparación.',
   maestro: 'Pregúntame por tus visitas del día o por el manual de la vivienda antes de llegar.',
 };
 
 const SUGERENCIAS = {
-  cliente: ['¿Qué garantías tengo vigentes?', '¿Mis arrendatarios están al día?', 'Se filtra agua bajo el lavaplatos'],
+  cliente: ['¿Cuándo viene el maestro a mi casa?', '¿Tengo que pagar la reparación?', 'Se filtra agua bajo el lavaplatos'],
   trabajador: ['¿Qué espera mi aprobación?', '¿Qué visitas urgentes hay?', '¿Cuántos cobros atrasados tenemos?'],
   superadmin: ['¿Qué espera aprobación?', '¿Qué alertas hay hoy?', '¿Qué dice el manual sobre ventanas?'],
   admin: ['¿Cómo van los indicadores?', '¿Qué dice el manual sobre hongos?'],
@@ -45,6 +46,8 @@ export default function AgentePanel({ usuario, onCerrar }) {
   const [pensando, setPensando] = useState(false);
   const [error, setError] = useState('');
   const fin = useRef(null);
+  const rutaVisitas = ['cliente', 'arrendatario'].includes(usuario.rol) ? '/agendar'
+    : usuario.rol === 'maestro' ? '/mi-agenda' : ['trabajador', 'superadmin'].includes(usuario.rol) ? '/agenda' : null;
 
   useEffect(() => {
     sessionStorage.setItem(clave, JSON.stringify(mensajes));
@@ -80,7 +83,7 @@ export default function AgentePanel({ usuario, onCerrar }) {
     <aside className="agente-lateral" aria-label="Asistente PostLlave">
       <header className="agente-cabecera">
         <img className="agente-avatar" src="/llavi-cara.png" alt="" width="32" height="32" />
-        <strong>Asistente</strong>
+        <strong>Llavi te ayuda</strong>
         {mensajes.length > 0 && (
           <button className="agente-limpiar" onClick={() => setMensajes([])}>Nueva</button>
         )}
@@ -106,16 +109,17 @@ export default function AgentePanel({ usuario, onCerrar }) {
 
         {mensajes.map((m, i) => (
           <div key={i} className={`agente-msg ${m.rol}`}>
-            <p>{m.texto}</p>
+            {m.rol === 'agente' ? <RespuestaAgente texto={m.texto} /> : <p>{m.texto}</p>}
             {m.herramientas?.length > 0 && (
               <span className="agente-fuentes">
                 Consultó: {m.herramientas.map((h) => NOMBRE_HERRAMIENTA[h] || h).join(', ')}
               </span>
             )}
+            {rutaVisitas && m.herramientas?.includes('ver_visitas') && <Link className="boton secundario" to={rutaVisitas}>Ver mi visita y el siguiente paso</Link>}
           </div>
         ))}
         {pensando && <div className="agente-msg agente pensando"><p>Estoy revisando…</p></div>}
-        {error && <p className="error-texto">{error}</p>}
+        {error && <div className="error-texto" role="alert"><p>{error}</p><p>Puedes continuar desde el menú: tu información guardada no se pierde.</p></div>}
         <div ref={fin} />
       </div>
 
